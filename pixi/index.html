@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheep cursor</title>
+<meta name="description" content="A little Shiba, koi, sheep or swallow that chases your mouse pointer, and every one of its animations frame by frame.">
+<link rel="icon" id="icon" href="../shiba.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="../style.css">
+<style>
+#scene > :not(#stage) { display: none; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+#pet, #over { visibility: hidden; } /* drawn into the scene, between the grass */
+#fps { margin-left: auto; padding: 7px 14px; border-radius: 22px; background: #14240dc7; font-size: 15px; font-variant-numeric: tabular-nums; }
+html:not(.play) #fps { display: none; }
+@media (max-width: 640px) { #fps { display: none; } }
+html.play header, html.play #moves { position: relative; z-index: 13; }
+html.play #ball { z-index: 14; }
+html:not(.sheep).play h1 { padding: 4px 18px 4px 8px; border-radius: 28px; background: #fffdf8d9; }
+@media (max-width: 480px) { html:not(.sheep).play h1 { padding: 0; } }
+html:not(.sheep) #fps { background: #fffdf8d9; }
+html:not(.sheep).play nav { background: #fffdf8d9; }
+html:not(.sheep).play #moves { margin-bottom: 14px; padding: 6px 12px 4px; border-radius: 24px; background: #fffdf8c7; }
+html.koi.play #moves { background: #0b2a2fc7; }
+html.koi.play #moves button:not([aria-pressed="true"]) { color: #d6efe9; }
+html.koi.play #moves button:hover:not([aria-pressed="true"]) { background: #ffffff24; }
+html.koi.play #moves :focus-visible { outline-color: #d6efe9; }
+#goal { position: fixed; z-index: 13; left: 50%; top: 72px; translate: -50% 0; margin: 0; padding: 7px 18px; max-width: calc(100vw - 32px); border-radius: 20px; background: #0f1f0acc; color: #dcefd6; font-size: 17px; text-align: center; pointer-events: none; transition: opacity .8s; }
+#goal.seen { opacity: 0; }
+#guide { position: fixed; z-index: 12; left: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 5px 14px; border-radius: 20px; background: #fffdf8; color: #2c3a1c; font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+#cover { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #3f6f2f; transition: opacity .3s, visibility .3s; }
+html.swallow #cover, #cover.swallow { background: #7f9bd0; } html.koi #cover, #cover.koi { background: #226f73; } html.sheep #cover, #cover.sheep { background: #2c4b20; } #cover.shiba { background: #3f6f2f; }
+#cover img { width: 96px; height: 96px; animation: bob .5s ease-in-out infinite alternate; } /* only a transform, so it goes on while the page is busy */
+#cover.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+@keyframes bob { from { transform: translateY(10px); } to { transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { #cover img { animation: none; } }
+</style>
+</head>
+<body>
+<div id="cover" role="status" aria-label="Loading"><img alt=""></div>
+<script>
+{ // hides the making of a scene, and carries over from one animal to the next
+  const cover = document.getElementById('cover'), show = (pet) => { cover.className = pet; cover.firstChild.src = `../${pet}.svg`; }, wanted = new URLSearchParams(location.search).get('pet');
+  show(['koi', 'sheep', 'swallow'].includes(wanted) ? wanted : 'shiba'); const away = () => cover.classList.add('gone');
+  if (location.hash === '#sheet') away(); addEventListener('hashchange', () => location.hash === '#sheet' && away()); addEventListener('error', away); addEventListener('unhandledrejection', away); addEventListener('pageshow', (e) => e.persisted && away());
+  document.addEventListener('click', (e) => { const a = e.target.closest('#pets a'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.hasAttribute('aria-current') || location.hash === '#sheet') return; e.preventDefault(); show(new URL(a.href).searchParams.get('pet')); setTimeout(() => { location.href = a.href; }, 320); });
+}
+</script>
+<div id="scene" aria-hidden="true"><canvas id="bed"></canvas><div id="water"></div><canvas id="land"></canvas><div id="world"></div><canvas id="back"></canvas></div>
+<header>
+  <h1><img id="logo" src="../shiba.svg" alt="" width="40" height="40"><span id="name">Shiba cursor</span></h1>
+  <span id="fps"></span>
+  <nav aria-label="Views"><a href="#play" draggable="false">Play</a><a href="#sheet" draggable="false">Sprite sheet</a></nav>
+  <div id="pets" role="group" aria-label="Choose an animal"><a href="?pet=shiba" title="Shiba" draggable="false"><img src="../shiba.svg" alt="Shiba"></a><a href="?pet=koi" title="Koi" draggable="false"><img src="../koi.svg" alt="Koi"></a><a href="?pet=sheep" title="Sheep" draggable="false"><img src="../sheep.svg" alt="Sheep"></a><a href="?pet=swallow" title="Swallow" draggable="false"><img src="../swallow.svg" alt="Swallow"></a></div>
+</header>
+
+<main id="play" aria-label="Play">
+  <p id="goal" role="status" hidden></p>
+  <div id="guide" aria-hidden="true" hidden><span id="guide-text"></span><b>➜</b></div>
+  <p id="hint" hidden>Move towards an edge to explore</p>
+  <div id="moves" role="group" aria-label="Things it does"></div>
+</main>
+
+<main id="sheet" aria-label="Sprite sheet" hidden>
+  <div id="player">
+    <canvas id="view" role="img" aria-label="The selected animation"></canvas>
+    <div id="panel">
+      <div id="clips" class="row" role="group" aria-label="Animation"></div>
+      <div class="row">
+        <button id="prev" class="round" aria-label="Previous frame">‹</button>
+        <button id="run" class="round" aria-label="Pause"></button>
+        <button id="next" class="round" aria-label="Next frame">›</button>
+        <span id="frame"></span>
+      </div>
+      <input id="scrub" type="range" min="0" max="31" value="0" aria-label="Frame">
+      <div class="aim">
+        <div id="dirs" role="group" aria-label="Direction"></div>
+        <div>
+          <div id="speeds" class="row" role="group" aria-label="Speed"></div>
+          <button id="bones" aria-pressed="false">Show bones</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="rows"></div>
+</main>
+
+<canvas id="pet" aria-hidden="true"></canvas>
+<canvas id="over" aria-hidden="true"></canvas>
+<div id="ball" aria-hidden="true" hidden></div>
+<script src="../sticker.js"></script>
+<script src="../shiba.js"></script>
+<script src="../koi.js"></script>
+<script src="../sheep.js"></script>
+<script src="../bird.js"></script>
+<script src="../follow.js"></script>
+<script src="../trees.js"></script>
+<script src="../scene.js"></script>
+<script src="pixi.min.js"></script>
+<script src="worlds.js"></script>
+<script src="quest.js"></script>
+<script src="scene.js"></script>
+<script src="sky.js"></script>
+</body>
+</html>
