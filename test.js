@@ -1,5 +1,5 @@
 // node test.js
-const assert = require('node:assert'), { wrap } = require('./sticker.js')(0), PETS = [require('./shiba.js'), require('./koi.js'), require('./sheep.js'), require('./bird.js')], Follow = require('./follow.js');
+const assert = require('node:assert'), { wrap } = require('./sticker.js')(0), PETS = [require('./shiba.js'), require('./koi.js'), require('./sheep.js'), require('./bird.js'), require('./octopus.js')], Follow = require('./follow.js');
 for (const S of PETS) {
   const keys = Object.keys(S.REST).sort();
   for (const [name, c] of Object.entries(S.clips)) {
@@ -9,7 +9,7 @@ for (const S of PETS) {
       assert(Object.values(p).every(Number.isFinite), `${name} frame ${i}`);
       assert(Object.values(S.solve(p)).flat(3).every((v) => typeof v !== 'number' || Number.isFinite(v)), name);
     }
-    if (c.loop) { const a = c.pose(0), b = c.pose(1 - 1e-6); for (const k of keys) { const d = k === 'yaw' ? wrap(a[k] - b[k]) : a[k] - b[k]; if (k !== 'fx') assert(Math.abs(d) < 0.02, `${name} loops: ${k} ${d}`); } }
+    if (c.loop) { const a = c.pose(0), b = c.pose(1 - 1e-6); for (const k of keys) { const d = k === 'yaw' || k === 'turn' ? wrap(a[k] - b[k]) : a[k] - b[k]; if (k !== 'fx') assert(Math.abs(d) < 0.02, `${name} loops: ${k} ${d}`); } }
   }
   const run = (d, s) => { let f; for (let i = 0; i < s * 60; i++) f = d.update(1 / 60); return f; };
   let d = new Follow(S, 100, 100, 1);

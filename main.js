@@ -1,6 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const PETS = { shiba: Shiba, koi: Koi, sheep: Sheep, ...(window.Swallow && { swallow: Swallow }) }, wanted = new URLSearchParams(location.search).get('pet');
+const PETS = { shiba: Shiba, koi: Koi, sheep: Sheep, ...(window.Swallow && { swallow: Swallow }), ...(window.Octopus && { octopus: Octopus }) }, wanted = new URLSearchParams(location.search).get('pet');
 const petName = Object.hasOwn(PETS, wanted) ? wanted : 'shiba', Pet = PETS[petName];
 const { wrap } = sticker(0), { clips } = Pet, FRAMES = 32, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -55,7 +55,7 @@ addEventListener('pointerdown', (e) => {
   strollUntil = 0; $('ball').hidden = false; pet.move(e.clientX, e.clientY, e.timeStamp / 1000);
   scene.ring(e.clientX, e.clientY); where(e);
   if (onButton(e)) return;
-  if (e.button === 2) return pet.play(Pet.on.right);
+  if (e.button === 2) { lastDown = 0; return pet.play(Pet.on.right); } // left, right, left in a hurry is no double click
   if (e.button !== 0) return;
   const twice = e.timeStamp - lastDown < 320; lastDown = twice ? 0 : e.timeStamp;
   pet.play(twice ? Pet.on.double : Pet.on.click);

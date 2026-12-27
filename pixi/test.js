@@ -15,13 +15,101 @@ const s = A.Koi(); for (let x = -60000; x < 60000; x += 37) assert(s.low_(x) - s
 for (let x = -60000; x < 60000; x += 37) for (const e of s.islesAt(x)) if (Math.abs(x - e.x) < e.rx * 1.1) { const c = s.mid(x) + e.off, h = e.ry * 1.11; assert(c - h - s.top_(x) > 60 && s.low_(x) - c - h > 60, 'no way round the island at ' + x); }
 for (const m of s.marksIn(-40000, -900, 40000, 900, 0)) for (const [x, y, r] of m.walls) assert(m.walls.every(([X, Y, R]) => (X === x && Y === y) || m.kind !== 'rapids' || Math.hypot(X - x, Y - y) > 60), 'rocks shut the way');
 
-// the lost sheep: called, woken, left behind, called back and led home
-const Quest = require('./quest.js'), oak = { x: 2100, y: 1450 }, q = new Quest({ x: 650, y: 1450 }, oak), hero = { x: 650, y: 400, action: null, t: 0 };
-const run = (sec, go) => { for (let i = 0; i < sec * 60; i++) { if (hero.action && (hero.t += 1 / 60) > 1.1) hero.action = null; if (go) go(1 / 60); q.update(1 / 60, hero); assert([q.sheep.x, q.sheep.y].every(Number.isFinite)); } }, call = () => { hero.action = 'baa'; hero.t = 0; run(1.5); };
-const gap = () => Math.hypot(hero.x - q.sheep.x, hero.y - q.sheep.y), east = (v) => (dt) => { hero.x += v * dt; };
-run(3); assert.equal(q.state, 'asleep'); assert.equal(q.guide({ x: 0, y: 0 }, 1300, 800), null); call(); assert.equal(q.state, 'asleep', 'too far to wake it'); assert(q.heard && q.guide({ x: 0, y: 0 }, 1300, 800).angle > 1, 'the answer comes from below');
-hero.y = 1400; hero.x = 750; run(1); assert.equal(q.state, 'asleep', 'only a call wakes it'); call(); run(3); assert.equal(q.state, 'following');
-run(1.5, east(300)); run(2); assert.equal(q.state, 'following'); assert(gap() < 120, 'it keeps up at a walk');
-run(1.5, east(1000)); assert.equal(q.state, 'waiting', 'it cannot keep up with a run'); const x = q.sheep.x; run(3); assert.equal(q.sheep.x, x, 'it waits'); hero.x = x - 800; call(); assert.equal(q.state, 'following', 'a call brings it back');
-hero.x = oak.x - 150; hero.y = oak.y; run(2); call(); run(12); assert.equal(q.state, 'home'); assert(Math.hypot(q.sheep.x - oak.x, q.sheep.y - oak.y) < 180); assert.equal(q.sheep.state, 'sleep'); assert.equal(q.says, '');
+// the seven lost sheep: each riddle has one answer, and all seven get home
+const Quest = require('./quest.js'), marks = A.Sheep().marksIn(-1700, -1500, 3200, 2100, 0), hero = { x: 650, y: 400, action: null, t: 0, still: 0, speed: 0 }; let q = new Quest(marks, () => bed), bed = [];
+assert.equal(marks.length, 8); assert.equal(marks.filter((m) => m.kind === 'oak').length, 2);
+const run = (sec, vx = 0) => { for (let i = 0; i < sec * 60; i++) { if (hero.action && (hero.t += 1 / 60) > 1.1) hero.action = null; hero.x += vx / 60; hero.speed = Math.abs(vx); hero.still = vx || hero.action ? 0 : hero.still + 1 / 60; q.update(1 / 60, hero); for (const o of q.lost) assert(Number.isFinite(o.sheep.x + o.sheep.y)); } };
+const act = (name, sec = 1.5) => { hero.action = name; hero.t = 0; run(sec); }, one = (kind) => q.lost.find((o) => o.kind === kind), stand = (x, y) => { Object.assign(hero, { x, y, still: 0 }); run(0.1); }, by = (o) => stand(o.sheep.x - 90, o.sheep.y + 30);
+const view = { x: 0, y: 0 };
+run(3); assert.equal(q.guide(view, 1300, 800), null); act('baa'); assert(q.lost.every((o) => o.state === 'lost'), 'too far to win any'); assert(q.heard && q.guide(view, 1300, 800), 'one answers');
+const wins = { poppies: 'baa', hay: 'butt', pines: 'butt', pond: 'stamp', stones: null, windmill: 'hop', oak: 'roll' };
+for (const [kind, answer] of Object.entries(wins)) {
+  q = new Quest(marks, () => bed); const o = one(kind); by(o); bed = [];
+  for (const other of ['baa', 'butt', 'stamp', 'hop', 'roll']) if (other !== answer) { act(other); assert.equal(o.state, 'lost', `${kind} is not won by ${other}`); by(o); }
+  if (kind === 'stones') { run(1, 60); assert.equal(o.state, 'lost'); run(12); } else { bed = [1, 2, 3]; act(answer); run(3); }
+  assert.equal(o.state, 'following', `${kind} is won`);
+}
+q = new Quest(marks); const lamb = one('poppies'), s7 = lamb.sheep; by(lamb); act('baa'); run(3);
+run(1.5, 300); run(2); assert(Math.hypot(hero.x - s7.x, hero.y - s7.y) < 130, 'it keeps up at a walk'); run(1.5, -1000); assert.equal(lamb.state, 'waiting', 'it cannot keep up with a run');
+const x = s7.x; run(3); assert.equal(s7.x, x, 'it waits'); hero.x = x - 800; act('baa'); assert.equal(lamb.state, 'following', 'a call brings it back');
+for (const o of q.lost) if (o !== lamb) { q.free(o); o.sheep.x = hero.x; o.sheep.y = hero.y; } run(3); assert.equal(q.flock.length, 7); run(3, 300); run(3); assert.equal(q.flock.length, 7, 'they go in line');
+const oak = q.home; for (const o of q.flock) { o.sheep.x = oak.x - 420; o.sheep.y = oak.y; } stand(oak.x - 60, oak.y + 40); run(22); assert.equal(q.count, 7, 'all are home'); assert(q.lost.every((o) => o.sheep.state === 'sleep')); assert(q.night > 0.9); assert.equal(q.says, '');
+for (const o of q.lost) assert(Math.hypot(o.sheep.x - o.bed.x, o.sheep.y - o.bed.y) < 12, `${o.kind} lies in its bed`);
+run(60); assert.equal(q.night, 0, 'morning comes');
+q = new Quest(marks); q.restore(['hay', 'pond']); run(1); assert.equal(q.count, 2); assert.deepEqual(q.names, ['hay', 'pond'], 'kept from the last visit');
+
+// the six things the wind took: each has its own way out, and the porch takes them all
+{
+  const Fetch = require('./fetch.js'), land = A.Shiba().marksIn(-3200, 0, 4400, 1700, 0), dog = { x: 650, y: 400, yaw: 0, action: null, t: 0, still: 0, speed: 0 }; let f = new Fetch(land);
+  const run = (sec, go) => { for (let i = 0; i < sec * 60; i++) { if (dog.action && (dog.t += 1 / 60) > 0.9) dog.action = null; dog.still = dog.action ? 0 : dog.still + 1 / 60; if (go) go(); f.update(1 / 60, dog); for (const o of f.things) assert(Number.isFinite(o.x + o.y + o.z)); } };
+  const act = (name, sec = 1.1) => { dog.action = name; dog.t = 0; run(sec); }, stand = (x, y) => { Object.assign(dog, { x, y, still: 0, action: null }); run(0.1); }, one = (name) => f.things.find((o) => o.name === name), dig = () => { for (const p of ['pawLeft', 'pawRight', 'pawLeft', 'pawRight', 'pawLeft', 'pawRight']) act(p, 0.3); run(1); };
+  run(2); assert(f.sniff > 0.9, 'it sniffs when it is still'); const [empty, , , right] = f.spots, sandal = one('sandal');
+  stand(empty.x, empty.y - 30); assert(f.heat < 1, 'the tail is not fooled'); dig(); assert.equal(empty.dug, 6); assert.equal(f.held, null);
+  stand(right.x + 60, right.y); assert.equal(f.heat, 1); for (let i = 0; i < 9; i++) act('pawLeft', 0.3); assert.equal(right.dug, 1, 'one paw alone does not dig'); act('pawRight'); assert.equal(right.dug, 2); right.paw = ''; dig(); stand(right.x, right.y); run(1); assert.equal(f.held, sandal);
+  act('bark', 0.5); assert.equal(f.held, null, 'a bark drops it'); run(2); stand(sandal.x, sandal.y); run(1); assert.equal(f.held, sandal, 'and it is taken up again'); stand(f.porch.x, f.porch.y); assert.equal(f.count, 1);
+  const fan = one('fan'), wrong = f.stalks.find((s) => s !== f.stalk && f.stalks.every((o) => o === s || Math.hypot(o.x - s.x, o.y - s.y) > 60)); stand(wrong.x, wrong.y); act('pawBoth'); if (fan.state !== 'hidden') assert(Math.hypot(wrong.x - f.stalk.x, wrong.y - f.stalk.y) < 95); stand(f.stalk.x, f.stalk.y + 5); act('pawBoth'); run(2); assert.equal(f.held, fan);
+  run(10); assert(f.crow || fan.crow, 'the crow comes'); assert.equal(f.held, null, 'and snatches it if nobody barks'); run(4); assert.equal(fan.state, 'loose'); assert(fan.far < 420, 'not far'); assert.equal(f.crow, null); stand(fan.x, fan.y); run(1); assert.equal(f.held, fan); run(9); assert.equal(f.held, fan, 'it comes only once'); stand(f.porch.x, f.porch.y);
+  const chime = one('chime'); stand(chime.x, chime.y); run(1); assert.equal(chime.state, 'hidden', 'not found without a sound'); act('bark'); run(1); assert.equal(f.held, chime); for (let i = 0; i < 300 && !(f.crow && f.crow.t > 1); i++) run(1 / 60); act('bark'); run(4); assert.equal(f.crow, null, 'a bark drives it off'); stand(chime.x, chime.y); run(1); assert.equal(f.held, chime); stand(f.porch.x, f.porch.y);
+  const ball = one('ball'); for (let i = 0; i < 40 && ball.state === 'hidden'; i++) { stand(ball.x - 60, ball.y); act(i % 2 ? 'pawLeft' : 'pawRight'); } assert.equal(ball.state, 'loose', 'the ball gets ashore'); assert(!ball.mark.water(ball.x, ball.y)); stand(ball.x, ball.y); run(1); assert.equal(f.held, ball); stand(f.porch.x, f.porch.y);
+  stand(f.piles[0].x, f.piles[0].y); act('roll'); assert.equal(one('scarf').state, 'hidden'); stand(f.piles[2].x, f.piles[2].y); act('roll', 1.5); run(1); assert.equal(f.held, one('scarf')); stand(f.porch.x, f.porch.y); assert.deepEqual(f.names.length, 5);
+  const lantern = one('lantern'); stand(lantern.x + 40, lantern.y); dig(); stand(lantern.x, lantern.y); run(1); assert.equal(f.held, lantern); assert(!f.lit(-9000, 400)); stand(f.porch.x, f.porch.y); assert.equal(f.count, 6, 'all are home'); assert(f.lit(-9000, 400)); run(12); assert.equal(f.night, 1); run(60); assert.equal(f.night, 0); assert.equal(f.says, '');
+  f = new Fetch(land); f.restore(['ball', 'scarf']); run(1); assert.equal(f.count, 2); assert.equal(f.piles[2].gone, 1);
+}
+
+// up the stream: seven scales, the leap, the dragon
+{
+  const Climb = require('./climb.js'), land = A.Koi(), fish = { x: 0, y: 0, yaw: 0, action: null, t: 0, still: 0, speed: 0, play(n) { this.action = n; this.t = 0; } }; let cover = false, c = new Climb(land.marksIn(-7800, -900, 8000, 900, 0), land, () => cover);
+  const run = (sec, go) => { for (let i = 0; i < sec * 60; i++) { if (fish.action && (fish.t += 1 / 60) > 1) fish.action = null; if (go) go(1 / 60); c.update(1 / 60, fish); assert(Number.isFinite(fish.x + fish.y + c.push)); } }, act = (n, sec = 1.2) => { fish.play(n); run(sec); }, stand = (x, y) => { Object.assign(fish, { x, y, action: null }); run(1 / 60); }, lap = () => { c.wait = 1e9; c.heron = null; };
+  assert.equal(c.gate.kind, 'falls'); assert(c.gate.x < c.at.landing.x, 'the gate is the last'); assert.equal(Object.values(c.at).every(Boolean), true); const xs = Object.values(c.at).map((m) => m.x); assert.deepEqual(xs, [...xs].sort((a, b) => b - a), 'each further up than the last');
+  for (const p of [...c.fry, ...c.buds, c.caught, c.pearl]) assert(land.inside(p.x, p.y) > 20, 'in the water');
+  stand(c.start.x, land.mid(c.start.x)); assert(c.push > 40, 'the current carries it'); stand(c.back + 5, land.mid(c.back + 5)); assert.equal(c.push, 0, 'but not for ever');
+  stand(c.gate.fall[0], c.gate.fall[1] + 75); assert.equal(c.phase, 'swim', 'too soon for the gate');
+  for (const f of c.fry) { stand(f.x + 60, f.y); act('nibble'); assert(!f.found); act('bubbles'); assert(f.found); } assert.deepEqual(c.done, ['islets']); lap();
+  stand(c.at.bridge.x + 150, land.mid(c.at.bridge.x + 150)); for (let i = 0; i < 40 && c.done.length < 2; i++) { run(0.6); if (c.crumbs[0]) { stand(c.crumbs[0].x, c.crumbs[0].y); act('nibble', 0.4); } } assert.equal(c.done[1], 'bridge');
+  stand(c.pearl.x, c.pearl.y + 80); act('slap'); assert.equal(c.done.length, 2); act('roll'); assert.equal(c.done[2], 'falls'); lap();
+  const F = c.at.fork; stand(F.x, land.low_(F.x) - 60); stand(F.x - 250, land.low_(F.x - 250) - 60); assert(c.blocked, 'the lower arm is shut'); for (let y = land.mid(F.x - 330) + 110; y < land.low_(F.x - 330); y += 8) assert(c.logs.some(([X, Y, R]) => Math.abs(Y - y) < R), 'no gap in the driftwood'); stand(F.x - 480, land.mid(F.x - 480)); assert.equal(c.done[3], 'fork');
+  for (let i = 0; i < 12 && c.done.length < 5; i++) { const b = c.buds.find((o) => !o.open); stand(b.x + 50, b.y); act('slap'); } assert.equal(c.done[4], 'lotus'); lap();
+  const R = c.at.rapids; let least = 1e9, most = 0; stand(R.x, land.mid(R.x)); for (let i = 0; i < 400; i++) { run(1 / 60); const v = Math.max(...[-90, -45, 0, 45, 90].map((d) => c.current(R.x, land.mid(R.x) + d))); least = Math.min(least, v); most = Math.max(most, v); } assert(least < 400 && most > 640, 'one gets on between the surges only'); const [X, Y, r] = R.walls[0]; assert.equal(c.current(X + r + 10, Y), 0, 'still water behind a rock'); stand(R.x - 340, land.mid(R.x - 340)); assert.equal(c.done[5], 'rapids');
+  // the heron: it strikes where you were, unless you hide
+  const heron = (move, hide) => { stand(c.at.lotus.x - 700, land.mid(c.at.lotus.x - 700)); cover = hide; c.wait = 0; c.heron = null; run(3.2); assert(c.heron); if (move) fish.x -= 200; c.knock = 0; run(1); cover = false; const hit = c.knock > 0; run(2); lap(); return hit; }; assert(heron(false, false)); assert(!heron(true, false), 'darting away saves it'); assert(!heron(false, true), 'so does a leaf');
+  stand(c.caught.x, c.caught.y); act('jump'); assert.equal(c.done.length, 6); act('jump'); assert.equal(c.done.length, 7); const copy = new Climb(land.marksIn(-7800, -900, 8000, 900, 0), land); copy.restore(['islets', 'bridge']); assert.equal(copy.count, 2); assert(copy.start.x < c.at.bridge.x);
+  stand(c.gate.fall[0], c.gate.fall[1] + 75); assert.equal(c.phase, 'leap'); assert.equal(c.count, 7); assert(c.total > c.count, 'the gate still counts'); c.hold(true); run(0.3); c.hold(false); run(1); assert.equal(c.step, 0, 'too weak'); for (let i = 1; i < 4; i++) { c.hold(true); run(1); c.hold(false); run(1); assert.equal(c.step, i); }
+  assert.equal(c.phase, 'dragon'); run(10); assert.equal(c.night, 1); assert(c.free); run(60); assert.equal(c.phase, 'free'); assert.equal(c.count, c.total); run(12); assert.equal(c.says, ''); assert.equal(c.night, 0);
+}
+
+// the swallow: every island wakes by its own way of flying and by no other, then the cloud, the rainbow and the earth
+{
+  const Spring = require('./spring.js'), at = { windmill: [2400, 0], falls: [-2400, 0], house: [0, -1700], torii: [0, 1700], rainbow: [2400, -1700], lanterns: [-2400, -1700], balloons: [2400, 1700], blossom: [-2400, 1700] }; for (const k in at) at[k] = { x: at[k][0], y: at[k][1] };
+  const lamps = Array.from({ length: 20 }, (_, i) => ({ at: [at.lanterns.x + i * 100 - 900, at.lanterns.y + (i % 3) * 90], s: 1 })), stray = { x: 2150, y: 1640 }, bird = { x: 0, y: 0, yaw: 0, action: null, t: 0, still: 0, play(n) { this.action = n; this.t = 0; } }; let c = new Spring({ x: 0, y: 0 }, at, lamps, stray); c.cloud.x = 1e7;
+  const run = (sec, go) => { for (let i = 0; i < Math.round(sec * 60); i++) { if (bird.action && (bird.t += 1 / 60) > 1) bird.action = null; if (go) go(i / 60); c.update(1 / 60, bird); assert(Number.isFinite(bird.x + bird.y)); } }, act = (n, sec = 1.2) => { bird.play(n); run(sec); }, stand = (x, y, sec = 1 / 60) => { Object.assign(bird, { x, y, action: null }); run(sec); }, calm = () => { Object.assign(c.cloud, { mood: 'asleep' }); c.wet = 0; };
+  const round = (T, sec) => run(sec, (t) => { bird.x = at.windmill.x + 200 * Math.cos(t / T * 2 * Math.PI); bird.y = at.windmill.y - 160 + 150 * Math.sin(t / T * 2 * Math.PI); });
+  assert(!c.awake(2400, 0)); assert(c.awake(50, 50)); round(2, 3); assert(!c.has('windmill')); assert(c.spin > 0.1); round(2, 7); assert(c.has('windmill'), 'three rounds'); assert(c.awake(2400, 0)); calm();
+  c.rings.slice(0, 4).forEach((r) => stand(r.x, r.y, 0.3)); assert.equal(c.ring, 4); stand(0, 900, 6); assert.equal(c.ring, 0, 'they fade'); c.rings.forEach((r) => stand(r.x, r.y, 0.3)); assert(c.has('torii')); calm();
+  stand(...lamps[5].at); assert(!lamps[5].lit, 'no flame, no light'); stand(...lamps[0].at); assert(c.flame > 3); stand(...lamps[1].at); assert(lamps[1].lit); stand(-2400, -900, 5); stand(...lamps[2].at.map((v, i) => v + (i ? 0 : 40))); assert(!lamps[6].lit); stand(...lamps[0].at); for (let i = 1; i < 12 && !c.has('lanterns'); i++) stand(...lamps[i].at, 0.3); assert(c.has('lanterns')); assert(lamps.every((l) => l.lit)); calm();
+  stand(stray.x + 90, stray.y + 8); act('chirp'); assert(!c.has('balloons')); for (let i = 0; i < 9 && !c.has('balloons'); i++) { stand(stray.x + 110, stray.y + 12); act('gust', 2.2); } assert(c.has('balloons'), 'blown back'); calm();
+  stand(at.falls.x, at.falls.y - 60); act('climb'); assert.equal(c.ice, 3, 'from its foot only'); for (let i = 0; i < 3; i++) { stand(at.falls.x + 20, at.falls.y + 400); act('climb', 1.5); } assert(c.has('falls')); calm();
+  stand(c.nest.x, c.nest.y); assert(!c.has('house')); for (const s of c.straws) { stand(s.x, s.y); act('snap', 0.6); } assert.equal(c.caught, 5); stand(c.nest.x, c.nest.y); assert(c.has('house')); calm();
+  stand(at.blossom.x, at.blossom.y); act('chirp'); assert(!c.has('blossom'), 'they cannot see it'); for (const f of c.fog) if (!f.blown) { stand(f.x + 20, f.y); act('gust', 0.8); } assert(c.clear); const copy = new Spring({ x: 0, y: 0 }, at, [{}, {}], { x: 5, y: 5 }); copy.restore(c.names); assert.equal(copy.count, 6); assert.equal(copy.balloon.x, 5);
+  // the cloud wets the wings, a roll shakes it off
+  Object.assign(c.cloud, { mood: 'cross', rest: 0, x: 200, y: -300 }); stand(0, 0); for (let i = 0; i < 400 && !c.wet; i++) run(1 / 60); assert(c.wet > 0 && c.slow < 1); act('roll', 0.5); assert.equal(c.slow, 1); assert(c.cloud.rest > 5, 'and leaves it alone for a while');
+  assert.deepEqual(c.carry(1, { x: 1000, y: 30 }, 700, 0).map(Math.round), [560, 0], 'a wind to the windmill'); assert.equal(Math.round(c.carry(1, { x: 1000, y: 30 }, -700, 0)[0]), -560); assert.equal(c.carry(1, { x: 1000, y: 30 }, 0, 700)[0], 0); assert.equal(c.carry(1, { x: -1000, y: 900 }, 700, 0)[0], 0);
+  stand(at.blossom.x, at.blossom.y); act('chirp'); assert.equal(c.done.length, 7); assert.equal(c.cloud.mood, 'sad'); assert(c.guide({ x: 0, y: 0 }, 1200, 800)); stand(at.rainbow.x, at.rainbow.y, 1); assert.equal(c.phase, 'fly', 'no rain, no rainbow');
+  stand(c.cloud.x, c.cloud.y + 150); act('chirp'); assert.equal(c.cloud.mood, 'friend'); stand(at.rainbow.x, at.rainbow.y, 12); assert.equal(c.colour, 1); assert.equal(c.phase, 'bow'); for (const r of c.arc) stand(r.x, r.y, 0.2); assert.equal(c.phase, 'down'); assert(c.count < c.total); run(24); assert.equal(c.phase, 'free'); assert.equal(c.count, c.total); run(10); assert.equal(c.says, ''); assert(c.awake(9e4, 9e4));
+}
+
+// the octopus: each pearl has one way to it, the shark is fooled by hiding and by ink, and at the end it must be seen
+{
+  const Lamp = require('./lamp.js'), P = (x, y) => ({ x, y }), at = { clam: P(-820, 120), reef: P(860, 420), kelp: P(-780, 1750), turtle: P(820, 2050), wreck: P(620, 3350), eel: P(-820, 3500), jelly: P(-700, 5000), lamp: P(500, 5450), caves: [P(0, 900)] }, pet = { x: 0, y: 0, action: null, t: 0, speed: 0, still: 0, play(n) { this.action = n; this.t = 0; } }, c = new Lamp(P(0, 0), at);
+  const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { if (pet.action && (pet.t += 1 / 60) > 1) pet.action = null; c.update(1 / 60, pet); assert(Number.isFinite(pet.x + pet.y + c.shark.x + c.shark.y)); } }, stand = (o, dx = 0, dy = 0, sec = 1 / 60) => { Object.assign(pet, { x: o.x + dx, y: o.y + dy, action: null }); run(sec); }, act = (n, sec = 1.2) => { pet.play(n); run(sec); }, calm = () => Object.assign(c.shark, { mood: 'away', rest: 1e6 }); calm();
+  const until = (f) => { for (let i = 0; i < 900 && !f(); i++) run(1 / 60); assert(f()); };
+  stand(at.clam, 60, 40); until(() => c.gape > 0.95 && c.clock % 5.4 < 1); act('grab', 0.4); assert(!c.has('clam') && c.shut > 0, 'too quick for an arm'); stand(c.stones[0]); act('grab'); assert(c.holding); stand(at.clam, 60, 40); until(() => c.gape < 0.05); act('grab', 0.4); assert(!c.has('clam')); until(() => c.gape > 0.95); act('grab', 0.5); assert(c.has('clam'));
+  stand(at.reef, 20, 0); assert(Math.hypot(pet.x - at.reef.x, pet.y - at.reef.y) > 160, 'no strangers'); act('blend', 0.7); assert(c.cloak > 5); stand(at.reef, 20, 0); assert(c.has('reef'));
+  stand(at.kelp, 300); act('spin'); assert.equal(c.wound, 3); stand(at.kelp, 40); for (let i = 0; i < 3; i++) act('spin'); assert(c.has('kelp')); for (const k of c.knots) { stand(k); act('grab'); } assert(c.has('turtle'));
+  stand(at.wreck, 30, 10); assert(Math.hypot((pet.x - at.wreck.x) / 300, (pet.y - at.wreck.y) / 104) > 0.99, 'planks'); stand(c.hole, 0, 40); act('squeeze', 1.6); assert(c.inside); stand(c.chest, -60); act('grab'); assert(c.has('wreck')); act('squeeze', 1.6); assert(!c.inside, 'and out again');
+  stand(c.jars[0], 40, 20); act('ink'); assert(!c.has('eel')); stand(c.jars[c.jar], 40, 20); act('ink'); assert(c.has('eel')); const copy = new Lamp(P(0, 0), at); copy.restore(c.names); assert.equal(copy.count, 6); assert.equal(copy.wound, 0);
+  // the shark: unseen when hidden, shy of ink, and what it takes can be fetched
+  const hunt = () => Object.assign(c.shark, { mood: 'roam', since: 3, x: 350, y: 0, yaw: Math.PI, side: 1 }); c.cloak = 0; stand(c.home); hunt(); run(0.1); assert.equal(c.shark.mood, 'hunt'); act('blend', 0.7); assert.equal(c.shark.mood, 'roam'); c.cloak = 0; hunt(); run(0.1); act('ink', 0.6); assert.equal(c.shark.mood, 'flee'); hunt(); run(3); assert.equal(c.loose.length, 1, 'bitten'); assert.equal(c.held.length, 5); assert.equal(c.done.length, 6); assert(c.guide({ x: 5000, y: 0 }, 1200, 800)); run(2); stand(c.loose[0]); assert.equal(c.held.length, 6); stand(at.caves[0]); assert(c.hidden(pet)); calm();
+  stand(at.jelly); assert(c.song < 0); run(6); assert(c.song >= 4); stand(c.jellies[4], 0, 40); act('grab', 0.5); assert(c.song < 0, 'the wrong one'); stand(at.jelly, 0, 0, 7); for (const i of [2, 0, 3, 1]) { stand(c.jellies[i], 0, 30); act('grab', 0.6); } assert(c.has('jelly')); assert.equal(c.done.length, 7);
+  stand(at.lamp, 60, 80, 5); assert.equal(c.phase, 'dim'); run(12); assert.equal(c.phase, 'dim', 'it waits for you'); act('blend'); assert.equal(c.phase, 'dim'); act('hello'); assert.equal(c.phase, 'dawn'); run(8); assert(c.riding); assert.equal(c.lit, 1); assert(c.count < c.total); run(26); assert.equal(c.phase, 'free'); assert.equal(c.count, c.total); run(10); assert.equal(c.says, '');
+}
 console.log('ok');

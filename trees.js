@@ -1,5 +1,5 @@
 /* The painted trees, and the wood and leaves they are made of, for every flat scene. Each draws on the 2D context it is given; nothing here needs the page.
-   Light comes from the upper left. pine(c, n) and oak(c) are whole trees; wood, limb and foliage are for making others. */
+   Light comes from the upper left. pine(c, n) and oak(c, leaves) are whole trees; wood, limb and foliage are for making others. */
 const treesCode = function (g) { // named, as pixi/scene.js also runs it in a worker
   'use strict';
   const { sin, cos, PI, min, max, hypot, abs, floor } = Math, TAU = PI * 2;
@@ -63,9 +63,9 @@ const treesCode = function (g) { // named, as pixi/scene.js also runs it in a wo
     }
     for (let i = 0; i < 12; i++) { c.fillStyle = pick(PINE, 0.4 + r() * 0.5); c.beginPath(); blade(c, 75 + (r() - 0.5) * 6, top + 22, 20 + r() * 5, 2, (r() - 0.5) * 0.7); c.fill(); }
   }
-  function oak(c) { // 360 x 320
+  function oak(c, leaves = OAK) { // 360 x 320; leaves: six colours, dark .. light
     const r = random(8);
-    foliage(c, r, [[96, 128, 50], [264, 124, 52], [180, 84, 62], [140, 166, 36], [226, 164, 36]], OAK.slice(0, 5), 5);
+    foliage(c, r, [[96, 128, 50], [264, 124, 52], [180, 84, 62], [140, 166, 36], [226, 164, 36]], leaves.slice(0, 5), 5);
     wood(c, random(9), [ // each line runs from a root through the trunk into a branch, so there are no joints
       [[150, 206, 6], [140, 184, 5], [142, 150, 3]], [[208, 202, 6], [220, 180, 5], [216, 146, 3]],
       [[182, 314, 20], [179, 268, 19], [179, 222, 15], [186, 168, 8], [184, 100, 4]],
@@ -73,7 +73,7 @@ const treesCode = function (g) { // named, as pixi/scene.js also runs it in a wo
       [[232, 315, 2], [207, 304, 8], [193, 274, 13], [193, 232, 12], [214, 194, 9], [248, 160, 5], [270, 126, 3]],
       [[160, 319, 2], [170, 308, 7], [177, 286, 8], [178, 246, 0.3]], [[204, 319, 2], [195, 309, 6], [187, 288, 7], [185, 250, 0.3]]
     ], 205);
-    foliage(c, r, [[54, 156, 34], [306, 152, 36], [84, 96, 44], [276, 92, 44], [138, 52, 44], [222, 48, 46], [110, 160, 32], [252, 160, 31], [180, 112, 46], [160, 76, 36], [212, 104, 38]], OAK, 4.6, 0.95);
+    foliage(c, r, [[54, 156, 34], [306, 152, 36], [84, 96, 44], [276, 92, 44], [138, 52, 44], [222, 48, 46], [110, 160, 32], [252, 160, 31], [180, 112, 46], [160, 76, 36], [212, 104, 38]], leaves, 4.6, 0.95);
   }
 
   g.Trees = { clamp, random, oval, shape, pick, blade, foliage, limb, wood, pine, oak };

@@ -8,6 +8,7 @@
   // The one you play is black, the shoal is red. For the white one with red and black blotches, make 'kohaku' the default coat in draw().
   const COATS = {
     black: { skin: '#1f2224', rim: '#54595b', fin: '#2d3134', ray: '#666c6e', scale: '#50575a', ring: '#ecd9a4', line: '#d8c793', pink: '#6d3b38' },
+    gold: { skin: '#e6ae35', rim: '#9c6514', fin: '#f4cd68', ray: '#c08a26', scale: '#a86f16', ring: '#fff3c4', line: '#6b430c', pink: '#f08a4a' },
     red: { skin: '#d62a1c', rim: '#8e150e', fin: '#e4513a', ray: '#a81f14', scale: '#a51c12', line: '#4a0b07', pink: '#f0785f' },
     kohaku: { skin: '#fff0e2', rim: '#d99a78', fin: '#ffcfad', ray: '#eba477', line: '#17222b', pink: '#f59a8c', red: '#e2492b', black: '#2a2b33' },
   };
@@ -82,13 +83,13 @@
   const RED = [[0.4, 0.1, 0.13, 1.15, 1], [0.7, -0.25, 0.085, 1.2, 4], [0.93, 0, 0.05, 1.6, 2]];
   const BLACK = [[0.265, -0.75, 0.028, 0.32, 3], [0.55, 0.65, 0.035, 0.45, 5], [0.81, 0.4, 0.025, 0.6, 1]];
 
-  function scales(k) { // rows of small arcs over the back, open towards the head
+  function scales(k, rows = 13, whole) { // rows of small arcs over the back, open towards the head
     const P = new Path2D(), view = [0, SE, CE];
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < rows; i++) {
       const s = 0.24 + i * 0.056, j = k.at(s), back = flat(mul(j.fwd, -1)), a = atan2(back[1], back[0]), size = 0.25 * j.r + 0.4;
       for (let n = -3; n <= 3; n++) {
         const q = (n + (i % 2) / 2) * 0.42, out = add(mul(j.lat, sin(q)), k.up, cos(q)); if (dot(out, view) < 0.25) continue;
-        const [x, y] = flat(add(j.p, out, j.r * 0.97)); P.moveTo(x + size * cos(a - 1.2), y + size * sin(a - 1.2)); P.arc(x, y, size, a - 1.2, a + 1.2);
+        const [x, y] = flat(add(j.p, out, j.r * 0.97)); const w = whole ? PI : 1.2; P.moveTo(x + size * cos(a - w), y + size * sin(a - w)); P.arc(x, y, size, a - w, a + w);
       }
     }
     return P;
@@ -126,6 +127,7 @@
       for (const b of BLACK) fill(blotch(k, ...b), K.black);
       fill(paint(head, spot([0.08, 0.92, 0.2], 0.62, 0.62)), K.red);
     }
+    if (look.gold) { const rows = Math.round(13 * look.gold); fill(scales(k, rows, true), '#e6ae35'); line(scales(k, rows), '#fbe08a', 1.2); } // golden scales, from the shoulders on: how much of the back they cover, 0..1
     if (K.scale) { ctx.globalAlpha = 0.75; line(scales(k), K.scale, 1); ctx.globalAlpha = 1; }
     ctx.restore();
     for (const s of [1, -1]) { // gill, cheek, eye

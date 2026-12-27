@@ -59,6 +59,7 @@ html.play body { display: flex; flex-direction: column; height: 100dvh; overflow
 #ball { position: fixed; left: -8px; top: -8px; z-index: 12; width: 16px; height: 16px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at -25% 50%, #0000 52%, #fff 54% 64%, #0000 66%), radial-gradient(circle at 125% 50%, #0000 52%, #fff 54% 64%, #0000 66%), #c3d631; box-shadow: 0 0 0 2.5px var(--paper), 0 3px 5px 2px #28321e40; }
 html.swallow { --ground: #c6ddf0; --ink: #1b2547; --text: #3c4a72; --line: #93b1d6; --red: #c94f2c; }
+html.octopus { --ground: #a9dcd8; --ink: #0d2c3a; --text: #2c5562; --line: #7dbcbf; --red: #d4452c; }
 html.swallow #ball { background: radial-gradient(circle at 35% 30%, #fff6cf, #f3b63c 70%); box-shadow: 0 0 0 2.5px var(--paper), 0 0 14px 6px #ffd98099; }
 html.koi #ball { background: radial-gradient(circle at 35% 30%, #c98a52, #8a5229 70%); box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 8px #ffffff59; }
 html.sheep #ball { left: -12px; top: -12px; width: 24px; height: 24px; box-shadow: none; filter: drop-shadow(0 2px 2px #0008);
