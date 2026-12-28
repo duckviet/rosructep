@@ -1,4 +1,4 @@
-/* The black koi turns round and swims up the stream, against the current. Seven trials give it seven golden scales; with those it can leap the Dragon Gate. Only the rules; scene.js draws them.
+/* The black koi turns round and swims up the stream, against the current. Seven trials give it seven golden scales; with those it can leap the Dragon Gate. Only the rules; pond.js draws them.
    Places are in the world, in CSS px, times in seconds. new Climb(marks, land, coverAt): the landmarks, the stream, whether something floats over a place
    push: how fast the water carries you off. update, says, guide, count, night: as in quest.js. hold(on): the button that gathers strength at the gate */
 (function (g) {
@@ -14,7 +14,7 @@
     islets: 'Little ones are lost among the islands. Double-click to blow bubbles near them',
     bridge: 'Someone feeds the fish from the bridge. Click to snap the crumbs up',
     falls: 'A scale glints behind the fall. Scroll to roll through the water',
-    fork: 'One arm is blocked. Follow the way the petals come from',
+    fork: 'One arm is blocked. Follow the way the leaves come from',
     lotus: 'Wake the lotus buds. Right-click to slap the water beside them',
     rapids: 'Swim between the surges, and rest behind a rock',
     landing: 'A red koi hangs on a line. Hold to leap and snap it',
@@ -51,7 +51,7 @@
       if (this.phase === 'leap') return this.slip > 0 ? 'Not enough. Let go when the ring is golden' : `Hold to gather strength, let go when the ring is golden · ${this.step}/3`;
       if (this.heron && this.heron.state === 'circle') return 'A heron! Hide under a leaf, roll to dive, or dart away';
       if (this.gleam > 0.2 && n) return `A golden scale!${tail}`;
-      if (this.blocked) return `Driftwood. The petals came another way${tail}`;
+      if (this.blocked) return `Driftwood. The leaves came another way${tail}`;
       if (n === NAMES.length) return this.nearGate ? 'The Dragon Gate. Swim into the fall' : 'Seven scales. Swim up to the Dragon Gate';
       if (this.nearGate) return `The gate is too high yet. Some scales are still down the stream${tail}`;
       return (this.here ? TRIALS[this.here] : 'Swim up the stream, against the current') + tail;
@@ -90,7 +90,7 @@
 
       if (this.phase === 'swim') {
         if (!this.done.includes('bridge')) { // crumbs fall under the bridge and go with the water
-          const B = at.bridge, { top_, low_, inside } = this.land; if (abs(dx('bridge')) < NEAR && (this.drop -= dt) < 0) { this.drop = 1.1; this.crumbs.push({ x: B.x + 46, y: top_(B.x) + 70 + random() * (low_(B.x) - top_(B.x) - 140), t: 0 }); this.bursts.push([this.crumbs[this.crumbs.length - 1].x, this.crumbs[this.crumbs.length - 1].y, 22]); }
+          const B = at.bridge, { low_, inside } = this.land; if (abs(dx('bridge')) < NEAR && (this.drop -= dt) < 0) { this.drop = 1.1; const x = B.x + (random() - 0.5) * 380, y = this.land.mid(x) + 20; this.crumbs.push({ x, y: y + random() * (low_(x) - 90 - y), t: 0 }); this.bursts.push([this.crumbs[this.crumbs.length - 1].x, this.crumbs[this.crumbs.length - 1].y, 22]); }
           for (const c of this.crumbs) { c.t += dt; c.x += 78 * dt; } this.crumbs = this.crumbs.filter((c) => c.x < B.x + 480 && inside(c.x, c.y) > 0);
         } else this.crumbs = [];
         const F = at.fork, R = at.rapids; this.blocked = pet.y > this.land.mid(pet.x) && this.logs.some(([x, y]) => hypot(x - pet.x, y - pet.y) < 150) && pet.x > F.x - 330;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheep cursor</title>
-<meta name="description" content="A little Shiba, koi, sheep, swallow or octopus that chases your mouse pointer, and every one of its animations frame by frame.">
+<meta name="description" content="A little Shiba, koi, sheep, swallow, octopus, penguin or fennec that chases your mouse pointer, and every one of its animations frame by frame.">
 <link rel="icon" id="icon" href="../shiba.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,15 +24,17 @@ html:not(.sheep).play h1 { padding: 4px 18px 4px 8px; border-radius: 28px; backg
 html:not(.sheep) #fps { background: #fffdf8d9; }
 html:not(.sheep).play nav { background: #fffdf8d9; }
 html:not(.sheep).play #moves { margin-bottom: 14px; padding: 6px 12px 4px; border-radius: 24px; background: #fffdf8c7; }
-html:is(.koi, .octopus).play #moves { background: #0b2a2fc7; }
-html:is(.koi, .octopus).play #moves button:not([aria-pressed="true"]) { color: #d6efe9; }
-html:is(.koi, .octopus).play #moves button:hover:not([aria-pressed="true"]) { background: #ffffff24; }
-html:is(.koi, .octopus).play #moves :focus-visible { outline-color: #d6efe9; }
+html.koi.play #moves { background: #f1efe6d9; }
+html.octopus.play #moves button:not([aria-pressed="true"]) { color: #d6efe9; }
+html.octopus.play #moves button:hover:not([aria-pressed="true"]) { background: #ffffff24; }
+html.octopus.play #moves :focus-visible { outline-color: #d6efe9; }
 #goal { position: fixed; z-index: 13; left: 50%; top: 72px; translate: -50% 0; margin: 0; padding: 7px 18px; box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); border-radius: 20px; background: #0f1f0acc; color: #dcefd6; font-size: 17px; text-align: center; pointer-events: none; transition: opacity .8s; }
-#goal.seen { opacity: 0; }
+#goal.seen { opacity: 0; } html.penguin :is(#goal, #hint) { background: #1c2a4de0; color: #eef4fd; } html.penguin #guide { color: #26324f; } html.fennec :is(#goal, #hint) { background: #4a2620e0; color: #fff1dc; } html.fennec #guide { color: #14605e; } html.koi :is(#goal, #hint) { background: #1b2430e0; color: #f1efe6; } html.koi #guide { background: #f1efe6; color: #a52d18; } html.swallow :is(#goal, #hint) { background: #1d2c4ce6; color: #f2f8fa; } html.swallow #guide { color: #a3371f; }
+html:not(.play) #sound { display: none; }
+#sound { min-width: 44px; padding: 7px 14px; border: 0; border-radius: 16px; background: #fffdf8; color: #1d2c4c; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 #guide { position: fixed; z-index: 12; left: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 5px 14px; border-radius: 20px; background: #fffdf8; color: #2c3a1c; font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 #cover { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #3f6f2f; transition: opacity .3s, visibility .3s; }
-html.octopus #cover, #cover.octopus { background: #15304f; } html.octopus.play #moves { background: #0a1a30d0 !important; } html.swallow #cover, #cover.swallow { background: #7f9bd0; } html.koi #cover, #cover.koi { background: #226f73; } html.sheep #cover, #cover.sheep { background: #2c4b20; } #cover.shiba { background: #3f6f2f; }
+html.fennec #cover, #cover.fennec { background: #d98a52; } html.penguin #cover, #cover.penguin { background: #8fb0dc; } html.octopus #cover, #cover.octopus { background: #15304f; } html.octopus.play #moves { background: #0a1a30d0 !important; } html.swallow #cover, #cover.swallow { background: #2e8fc0; } html.koi #cover, #cover.koi { background: #6fb0cf; } html.sheep #cover, #cover.sheep { background: #2c4b20; } #cover.shiba { background: #3f6f2f; }
 #cover img { width: 96px; height: 96px; animation: bob .5s ease-in-out infinite alternate; } /* only a transform, so it goes on while the page is busy */
 #cover.gone { opacity: 0; visibility: hidden; pointer-events: none; }
 @keyframes bob { from { transform: translateY(10px); } to { transform: translateY(-14px); } }
@@ -44,7 +46,7 @@ html.octopus #cover, #cover.octopus { background: #15304f; } html.octopus.play #
 <script>
 { // hides the making of a scene, and carries over from one animal to the next
   const cover = document.getElementById('cover'), show = (pet) => { cover.className = pet; cover.firstChild.src = `../${pet}.svg`; }, wanted = new URLSearchParams(location.search).get('pet');
-  show(['koi', 'sheep', 'swallow', 'octopus'].includes(wanted) ? wanted : 'shiba'); const away = () => cover.classList.add('gone');
+  show(['koi', 'sheep', 'swallow', 'octopus', 'penguin', 'fennec'].includes(wanted) ? wanted : 'shiba'); const away = () => cover.classList.add('gone');
   if (location.hash === '#sheet') away(); addEventListener('hashchange', () => location.hash === '#sheet' && away()); addEventListener('error', away); addEventListener('unhandledrejection', away); addEventListener('pageshow', (e) => e.persisted && away());
   document.addEventListener('click', (e) => { const a = e.target.closest('#pets a'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.hasAttribute('aria-current') || location.hash === '#sheet') return; e.preventDefault(); show(new URL(a.href).searchParams.get('pet')); setTimeout(() => { location.href = a.href; }, 320); });
 }
@@ -54,7 +56,7 @@ html.octopus #cover, #cover.octopus { background: #15304f; } html.octopus.play #
   <h1><img id="logo" src="../shiba.svg" alt="" width="40" height="40"><span id="name">Shiba cursor</span></h1>
   <span id="fps"></span>
   <nav aria-label="Views"><a href="#play" draggable="false">Play</a><a href="#sheet" draggable="false">Sprite sheet</a></nav>
-  <div id="pets" role="group" aria-label="Choose an animal"><a href="?pet=shiba" title="Shiba" draggable="false"><img src="../shiba.svg" alt="Shiba"></a><a href="?pet=koi" title="Koi" draggable="false"><img src="../koi.svg" alt="Koi"></a><a href="?pet=sheep" title="Sheep" draggable="false"><img src="../sheep.svg" alt="Sheep"></a><a href="?pet=swallow" title="Swallow" draggable="false"><img src="../swallow.svg" alt="Swallow"></a><a href="?pet=octopus" title="Octopus" draggable="false"><img src="../octopus.svg" alt="Octopus"></a></div>
+  <div id="pets" role="group" aria-label="Choose an animal"><a href="?pet=shiba" title="Shiba" draggable="false"><img src="../shiba.svg" alt="Shiba"></a><a href="?pet=koi" title="Koi" draggable="false"><img src="../koi.svg" alt="Koi"></a><a href="?pet=sheep" title="Sheep" draggable="false"><img src="../sheep.svg" alt="Sheep"></a><a href="?pet=swallow" title="Swallow" draggable="false"><img src="../swallow.svg" alt="Swallow"></a><a href="?pet=octopus" title="Octopus" draggable="false"><img src="../octopus.svg" alt="Octopus"></a><a href="?pet=penguin" title="Penguin" draggable="false"><img src="../penguin.svg" alt="Penguin"></a><a href="?pet=fennec" title="Fennec" draggable="false"><img src="../fennec.svg" alt="Fennec"></a></div>
 </header>
 
 <main id="play" aria-label="Play">
@@ -97,6 +99,8 @@ html.octopus #cover, #cover.octopus { background: #15304f; } html.octopus.play #
 <script src="../sheep.js"></script>
 <script src="../bird.js"></script>
 <script src="../octopus.js"></script>
+<script src="../penguin.js"></script>
+<script src="../fennec.js"></script>
 <script src="../follow.js"></script>
 <script src="../trees.js"></script>
 <script src="../scene.js"></script>
@@ -108,9 +112,15 @@ html.octopus #cover, #cover.octopus { background: #15304f; } html.octopus.play #
 <script src="dragon.js"></script>
 <script src="spring.js"></script>
 <script src="lamp.js"></script>
+<script src="huddle.js"></script>
+<script src="creek.js"></script>
 <script src="solid.js"></script>
 <script src="scene.js"></script>
+<script src="pond.js"></script>
 <script src="sky.js"></script>
 <script src="sea.js"></script>
+<script src="winter.js"></script>
+<script src="snow.js"></script>
+<script src="sand.js"></script>
 </body>
 </html>

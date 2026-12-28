@@ -12,6 +12,14 @@
     red: { skin: '#d62a1c', rim: '#8e150e', fin: '#e4513a', ray: '#a81f14', scale: '#a51c12', line: '#4a0b07', pink: '#f0785f' },
     kohaku: { skin: '#fff0e2', rim: '#d99a78', fin: '#ffcfad', ray: '#eba477', line: '#17222b', pink: '#f59a8c', red: '#e2492b', black: '#2a2b33' },
   };
+  // the same fish in watercolour, for look.wash: a pale ground, the pigment that gathers at its edge, and pools of paint: lit ones for the back, cool ones for the flanks
+  const WASH = {
+    black: { skin: '#3d4a66', rim: '#1b2438', fin: '#536487', ray: '#8fa3c0', lit: ['#6f83a6', '#8f97b8', '#52638a'], cool: ['#232d47', '#33305a', '#1f2a40'], ring: '#f0dfae', line: '#e2d3a2', pink: '#a8626a' },
+    gold: { skin: '#eec266', rim: '#9c5f3c', fin: '#f5d58c', ray: '#c98a4a', lit: ['#fbe7ab', '#fff5d6', '#f3b45e'], cool: ['#d58a4c', '#b9738a', '#cf7f5a'], ring: '#fff3c4', line: '#6b3a24', pink: '#ee8f62' },
+    red: { skin: '#dc5a3e', rim: '#93303a', fin: '#ea8064', ray: '#b8433f', lit: ['#f2936c', '#f9bd99', '#e76a45'], cool: ['#c03a34', '#a03456', '#b53a3c'], line: '#5a1a22', pink: '#f7a88c' },
+    kohaku: { skin: '#f1e9de', rim: '#8f86a8', fin: '#f3ddd0', ray: '#cf9f98', lit: ['#fffaf0', '#fdeee0', '#fff6ea'], cool: ['#c6c7de', '#d9c3cc', '#b4c0dc'], line: '#2a2f45', pink: '#f2a08e', red: '#dd5a3f' },
+  };
+  const POOLS = Array.from({ length: 30 }, (_, i) => { const r = (k) => { const v = sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, cool = i % 2; return { cool, tone: Math.floor(r(1) * 3), at: [0.03 + 0.95 * r(2), cool ? (r(3) < 0.5 ? -1 : 1) * (0.75 + 0.7 * r(4)) : 1.3 * (r(4) - 0.55), 0.028 + 0.06 * r(5), 0.3 + 0.5 * r(6), 9 * r(7)] }; });
   const COL = { ink: '#17222b', paper: '#fffdf8' };
   const DEEP = 30, N = 16, LEN = 86, MID = 0.36; // spine: points, length, and the spot that stays put
 
@@ -95,23 +103,23 @@
     return P;
   }
   function draw(ctx, p, look = {}) {
-    const k = solve(p), edge = [], K = COATS[look.coat || 'black'];
+    const k = solve(p), edge = [], W = look.wash, K = (W ? WASH : COATS)[look.coat || 'black'];
     const fill = (P, c) => { if (P) { ctx.fillStyle = c; ctx.fill(P); } };
     const line = (P, c, w) => { if (P) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(P); } };
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
 
     const h = k.at(0.1), H = [h.lat, k.up, h.fwd], head = ball(h.p, H, [12.6, 11.5, 16.5]);
     const whisker = (s) => { const a = add(add(h.p, h.fwd, 14), h.lat, 4.5 * s); return poly([a, add(add(a, h.lat, 4 * s), h.fwd, 3), add(add(a, h.lat, 8 * s), h.fwd, 0.5)].map((q) => flat(add(q, k.up, -3))), false); };
-    for (const s of [1, -1]) line(whisker(s), K.rim, 1.8);
+    for (const s of [1, -1]) line(whisker(s), K.rim, W ? 1.1 : 1.8);
     const all = fins(k, p).sort((a, b) => a.key - b.key);
-    const fin = (f) => { line(f.P, K.rim, 2.2); fill(f.P, K.fin); for (const r of f.rays) line(r, K.ray, 1); edge.push(f.P); };
+    const fin = (f) => { if (W) ctx.globalAlpha = 0.72; line(f.P, K.rim, W ? 1.1 : 2.2); fill(f.P, K.fin); ctx.globalAlpha = 1; for (const r of f.rays) line(r, K.ray, 1); edge.push(f.P); };
     all.filter((f) => f.key < 0).forEach(fin);
 
     // dorsal fin: a low sail on the back
     const sail = () => {
       const low = [], high = [];
       for (let i = 0; i <= 10; i++) { const t = i / 10, j = k.at(0.34 + 0.3 * t), a = add(j.p, k.up, j.r * 0.9); low.push(flat(a)); high.push(flat(add(add(a, k.up, 9 * sin(PI * (0.12 + 0.88 * t) ** 0.7)), j.fwd, -7 * t))); }
-      const P = poly([...low, ...high.reverse()]); line(P, K.rim, 2); fill(P, K.fin); edge.push(P);
+      const P = poly([...low, ...high.reverse()]); line(P, K.rim, W ? 1 : 2); fill(P, K.fin); edge.push(P);
       for (const i of [2, 4, 6, 8]) line(poly([low[i], high[10 - i]], false), K.ray, 1);
     };
     const upright = depth(k.up) > 0;
@@ -119,15 +127,18 @@
 
     // body and head
     const body = skin(k.spine.map((q, i) => [q, radius(i / N)])), face = skinOf(head);
-    for (const P of [body, face]) { line(P, K.rim, 2.2); edge.push(P); }
+    for (const P of [body, face]) { line(P, K.rim, W ? 1.3 : 2.2); edge.push(P); }
     fill(body, K.skin); fill(face, K.skin);
     ctx.save(); ctx.clip(union(body, face));
+    if (W) for (const q of POOLS) { ctx.globalAlpha = q.cool ? 0.42 : 0.55; fill(blotch(k, ...q.at), (q.cool ? K.cool : K.lit)[q.tone]); } ctx.globalAlpha = 1;
     if (K.red) {
       for (const b of RED) fill(blotch(k, ...b), K.red);
-      for (const b of BLACK) fill(blotch(k, ...b), K.black);
+      if (K.black) for (const b of BLACK) fill(blotch(k, ...b), K.black);
       fill(paint(head, spot([0.08, 0.92, 0.2], 0.62, 0.62)), K.red);
+      if (W) for (const [i, [s, a, l, w, seed]] of RED.entries()) { ctx.globalAlpha = 0.5; fill(blotch(k, s - 0.02, a - 0.3, l * 0.55, w * 0.5, seed + 2), i % 2 ? '#f0906a' : '#b8383f'); } ctx.globalAlpha = 1; // the red has dried in two tones
     }
-    if (look.gold) { const rows = Math.round(13 * look.gold); fill(scales(k, rows, true), '#e6ae35'); line(scales(k, rows), '#fbe08a', 1.2); } // golden scales, from the shoulders on: how much of the back they cover, 0..1
+    if (look.gold) { const rows = Math.round(13 * look.gold); fill(scales(k, rows, true), W ? '#eab954' : '#e6ae35'); line(scales(k, rows), '#fbe08a', W ? 0.8 : 1.2); } // golden scales, from the shoulders on: how much of the back they cover, 0..1
+    if (W) { ctx.globalAlpha = 0.28; line(scales(k), K.rim, 0.8); ctx.globalAlpha = 1; }
     if (K.scale) { ctx.globalAlpha = 0.75; line(scales(k), K.scale, 1); ctx.globalAlpha = 1; }
     ctx.restore();
     for (const s of [1, -1]) { // gill, cheek, eye
@@ -145,8 +156,9 @@
     if (upright) sail();
     all.filter((f) => f.key >= 0).forEach(fin);
 
+    if (W) { ctx.globalCompositeOperation = 'source-atop'; ctx.drawImage(W, flat(k.o)[0] - 110, flat(k.o)[1] - 110, 220, 220); } // the grain of the paper
     ctx.globalCompositeOperation = 'destination-over';
-    if (look.edge !== false) { for (const P of edge) line(P, COL.paper, 9); for (const s of [1, -1]) line(whisker(s), COL.paper, 6); }
+    if (look.edge !== false) { for (const P of edge) line(P, W ? '#f1efe6' : COL.paper, W ? 5 : 9); for (const s of [1, -1]) line(whisker(s), COL.paper, W ? 3 : 6); }
     // rings on the water, then the shadow on the floor of the pond
     const [ox, oy] = flat([k.o[0], 0, k.o[2]]);
     const oval = (x, y, r) => { const P = new Path2D(); P.ellipse(x, y, r, r * SE, 0, 0, TAU); return P; };

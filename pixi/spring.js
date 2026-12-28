@@ -1,6 +1,6 @@
-/* The swallow comes early, to a sky where the wind has fallen asleep. It wakes seven islands by the way it flies; each then sends a wind home. A sulking little cloud makes the rainbow, and then it is down to earth.
+/* The swallow comes early, to a sky where the wind has fallen asleep. It wakes seven places along the wires by the way it flies; each then sends a wind home. A sulking little cloud makes the rainbow, and then it is home to the nest.
    Only the rules; sky.js draws them. Places are in the world, in CSS px, times in seconds.
-   new Spring(home, places, lanterns, balloon): the middle of each island and of the rainbow; lanterns: things with a place `at`, [x, y]; balloon: the one that strayed, moved here
+   new Spring(home, places, lanterns, balloon): the middle of each place and of the rainbow; lanterns: things with a place `at`, [x, y]; balloon: the one that strayed, moved here
    update, says, guide, count, names, restore: as in quest.js. slow: what is left of its speed */
 (function (g) {
   'use strict';
@@ -17,11 +17,12 @@
     balloons: ['Balloons', 'The golden one has strayed. Get behind it and right-click to blow it home'],
     falls: ['Waterfall', 'Frozen. Go to its foot and hold to soar up along it'],
     house: ['House', 'The nest is falling apart. Click to catch straws'],
-    blossom: ['Cherry isle', 'White birds are lost in the fog. Right-click to blow it away'],
+    blossom: ['Cherry trees', 'Small swallows are lost in the mist. Right-click to blow it away'],
   };
   const NAMES = Object.keys(TRIALS);
 
   class Spring {
+    static get NAMES() { return NAMES; }
     constructor(home, places, lanterns, balloon) {
       Object.assign(this, { home, at: places, lanterns, balloon, done: [], clock: 0, since: 0, gleam: 0, was: null, wasT: 0, due: [], bursts: [], phase: 'fly', turned: 0, angle: null, spin: 0, ring: 0, left: 0, flame: 0, ice: 3, caught: 0, wet: 0, colour: 0, way: 0, ride: null });
       const T = places.torii, B = places.rainbow; this.rings = [[-430, 60], [-260, -150], [0, -62], [230, -200], [430, -70], [300, 170]].map(([x, y]) => ({ x: T.x + x, y: T.y + y }));
@@ -36,7 +37,7 @@
     get total() { return NAMES.length + 1; } // the rainbow is the last
     get names() { return this.done; }
     get slow() { return this.wet > 0 ? 0.5 : 1; }
-    get falling() { return this.phase === 'down'; } // on the way to the earth: nothing to steer
+    get falling() { return this.phase === 'down'; } // on the way home: nothing to steer
     has(k) { return this.done.includes(k); }
     awake(x, y) { // whether spring has come to a place: as to the nearest of those that can wake
       if (this.colour > 0) return true; let best = hypot(x - this.home.x, y - this.home.y), ok = true; for (const k of [...NAMES, 'rainbow']) { const p = this.at[k], d = hypot(x - p.x, y - p.y); if (d < best) { best = d; ok = this.has(k); } } return ok;
@@ -48,10 +49,10 @@
     grieve() { Object.assign(this.cloud, { mood: 'sad', x: this.home.x + 90, y: this.home.y - 330, rain: 0 }); this.wet = 0; }
     get says() {
       const n = this.done.length, tail = ` · ${n}/${NAMES.length}`, c = this.cloud;
-      if (this.phase === 'free') return this.since < 9 ? 'Spring has come to the sky' : ''; if (this.phase === 'down') return this.since > 16 ? 'Home, under the eaves' : this.since > 4 ? 'Down to earth, and spring with you' : ''; if (this.phase === 'bow') return `Lead the birds along the rainbow · ${this.way}/${this.arc.length}`; if (this.phase === 'rain') return 'Sun and rain together!';
+      if (this.phase === 'free') return this.since < 9 ? 'Spring has come' : ''; if (this.phase === 'down') return this.since > 16 ? 'Home, under the eaves' : this.since > 4 ? 'Home along the wires, and spring with you' : ''; if (this.phase === 'bow') return `Lead the birds along the rainbow · ${this.way}/${this.arc.length}`; if (this.phase === 'rain') return 'Sun and rain together!';
       if (this.wet > 0) return 'Wet wings! Scroll to roll and shake it off'; if (this.gleam > 0.2) return `Spring wakes, and sends you a wind${tail}`;
       if (n === NAMES.length) return c.mood === 'friend' ? 'It comes along. Lead it to the rainbow' : this.close ? 'It only cries because all fly from it. Double-click to sing to it' : 'The rainbow is grey. It wants sun, and rain. Who had rain?';
-      const k = this.here; if (!k) return `The wind is asleep. Fly to the islands and wake them${tail}`;
+      const k = this.here; if (!k) return `Spring is late. Follow the wires, fly low, wake the seven places${tail}`;
       if (k === 'windmill' && this.turned) return `Round and round · ${min(TURNS, abs(this.turned) / TAU).toFixed(1)}/${TURNS}`; if (k === 'torii' && this.ring) return `Go on! · ${this.ring}/${this.rings.length}`; if (k === 'lanterns' && this.lit > 1) return `${this.flame > 0 ? 'You carry the flame' : 'Fetch the flame again'} · ${min(LIT, this.lit)}/${LIT}`;
       if (k === 'falls' && this.ice < 3) return `The ice breaks. Once more · ${3 - this.ice}/3`; if (k === 'house' && this.caught) return this.caught < STRAWS ? `Straws · ${this.caught}/${STRAWS}` : 'Now to the nest, under the eaves'; if (k === 'blossom' && this.clear) return 'There they are! Double-click to call them';
       return TRIALS[k][1] + tail;
@@ -99,7 +100,7 @@
       if (this.phase !== 'down') this.storm(dt, pet);
       if (this.phase === 'rain') { this.colour = min(1, this.since / 4); if (this.since > 4.5) { this.phase = 'bow'; this.since = 0; this.cloud.mood = 'happy'; } }
       else if (this.phase === 'bow') { const r = this.arc[this.way]; if (hypot(pet.x - r.x, pet.y - r.y) < 95) { this.bursts.push({ ...r, kind: 'ring' }); if (++this.way === this.arc.length) { this.phase = 'down'; this.since = 0; } } }
-      else if (this.phase === 'down') { pet.action = null; if (this.since > 23) { this.phase = 'free'; this.since = 0; pet.still = 0; } }
+      else if (this.phase === 'down') { pet.action = null; if (this.since > 23) { this.phase = 'free'; this.since = 0; } }
     }
     guide(cam, w, h, pet) {
       if (this.falling || this.phase === 'free' || this.phase === 'rain') return null; const rim = (to, text) => Quest.rim(to, cam, w, h, text);

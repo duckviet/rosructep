@@ -7,7 +7,7 @@ function lands() {
 }
 const near = [[0, 0], [1, 0], [-3, 1], [9, 0], [-14, 1]], look = (q) => JSON.stringify([q.clumps, q.blooms, q.things.map((s) => [s.x, s.y, s.w, s.h])]);
 const A = lands(), Z = lands();
-for (const name of ['Shiba', 'Koi']) {
+for (const name of ['Shiba']) {
   const a = A[name](), z = Z[name](), seen = near.map(([x, y]) => look(a.chunk(x, y))), back = [...near].reverse().map(([x, y]) => look(z.chunk(x, y))).reverse();
   assert.deepStrictEqual(back, seen, name + ': the order of visits changes the place'); assert(new Set(seen).size === near.length, name + ': places repeat');
 }
@@ -111,5 +111,48 @@ q = new Quest(marks); q.restore(['hay', 'pond']); run(1); assert.equal(q.count, 
   const hunt = () => Object.assign(c.shark, { mood: 'roam', since: 3, x: 350, y: 0, yaw: Math.PI, side: 1 }); c.cloak = 0; stand(c.home); hunt(); run(0.1); assert.equal(c.shark.mood, 'hunt'); act('blend', 0.7); assert.equal(c.shark.mood, 'roam'); c.cloak = 0; hunt(); run(0.1); act('ink', 0.6); assert.equal(c.shark.mood, 'flee'); hunt(); run(3); assert.equal(c.loose.length, 1, 'bitten'); assert.equal(c.held.length, 5); assert.equal(c.done.length, 6); assert(c.guide({ x: 5000, y: 0 }, 1200, 800)); run(2); stand(c.loose[0]); assert.equal(c.held.length, 6); stand(at.caves[0]); assert(c.hidden(pet)); calm();
   stand(at.jelly); assert(c.song < 0); run(6); assert(c.song >= 4); stand(c.jellies[4], 0, 40); act('grab', 0.5); assert(c.song < 0, 'the wrong one'); stand(at.jelly, 0, 0, 7); for (const i of [2, 0, 3, 1]) { stand(c.jellies[i], 0, 30); act('grab', 0.6); } assert(c.has('jelly')); assert.equal(c.done.length, 7);
   stand(at.lamp, 60, 80, 5); assert.equal(c.phase, 'dim'); run(12); assert.equal(c.phase, 'dim', 'it waits for you'); act('blend'); assert.equal(c.phase, 'dim'); act('hello'); assert.equal(c.phase, 'dawn'); run(8); assert(c.riding); assert.equal(c.lit, 1); assert(c.count < c.total); run(26); assert.equal(c.phase, 'free'); assert.equal(c.count, c.total); run(10); assert.equal(c.says, '');
+}
+
+// the penguin: each friend has one way to be helped, all come home by themselves, and the egg needs warmth, then a call
+{
+  const Huddle = require('./huddle.js'), P = (x, y) => ({ x, y }), at = { slope: P(1250, -700), ice: P(-1150, 350), cave: P(-450, -1500), pines: P(-1350, -750), camp: P(1250, 480), snowman: P(650, -1450), floe: P(250, 0) }, home = P(0, 0), pet = { x: 0, y: 0, action: null, t: 0, play(n) { this.action = n; this.t = 0; } }, c = new Huddle(home, at);
+  const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { if (pet.action && (pet.t += 1 / 60) > 1) pet.action = null; c.update(1 / 60, pet); assert([c, ...c.friends.map((q) => q.bird)].every((o) => Number.isFinite((o.x || 0) + (o.y || 0))) && Number.isFinite(pet.x + pet.y)); } }, stand = (o, dx = 0, dy = 0) => { Object.assign(pet, { x: o.x + dx, y: o.y + dy, action: null }); run(0.5); }, act = (n, sec = 1.2) => { pet.play(n); run(sec); };
+  const slide = (x, y, v) => { while (Math.hypot(x - pet.x, y - pet.y) > v / 60 && !c.leap) { const d = Math.hypot(x - pet.x, y - pet.y); pet.x += (x - pet.x) / d * v / 60; pet.y += (y - pet.y) / d * v / 60; const [px, py] = [pet.x, pet.y]; run(1 / 60); if (Math.hypot(pet.x - px, pet.y - py) > 0.01) break; } }; // stops when the ground pushes back
+  assert(c.guide({ x: -650, y: -400 }, 1300, 800)); assert(c.says.endsWith('0/7'));
+  stand(at.slope, 230); slide(at.slope.x, at.slope.y, 600); assert(!c.leap && !c.has('slope'), 'no run-up, no leap'); assert(pet.x > at.slope.x + 165); stand(at.slope, 600); slide(at.slope.x, at.slope.y, 600); assert(c.leap); run(1); assert(c.has('slope'));
+  stand(at.ice, 400); slide(at.ice.x, at.ice.y, 700); run(1.2); assert(!c.has('ice'), 'thin ice breaks'); assert(Math.hypot((pet.x - at.ice.x) / 340, (pet.y - at.ice.y) / 205) > 1); slide(at.ice.x, at.ice.y, 150); assert(c.has('ice'), 'and bears one that creeps');
+  { // the same two with a pointer and a real penguin behind it
+    const Follow = require('../follow.js'), real = (from, to, pace, kind) => { const q = new Huddle(home, at), f = new Follow(require('../penguin.js'), from.x, from.y, 0.72); let [x, y] = [from.x, from.y]; for (let i = 0; i < 900 && !q.has(kind); i++) { const d = Math.hypot(to.x - x, to.y - y), k = Math.min(1, pace / 60 / (d || 1)); x += (to.x - x) * k; y += (to.y - y) * k; f.move(x, y, i / 60); f.update(1 / 60); q.update(1 / 60, f); } return q.has(kind); }, off = (o, d) => P(o.x + d, o.y);
+    assert(real(off(at.slope, 650), at.slope, 1500, 'slope')); assert(!real(off(at.slope, 215), at.slope, 1500, 'slope')); assert(real(off(at.ice, 420), at.ice, 110, 'ice'), 'creeping'); assert(!real(off(at.ice, 420), at.ice, 600, 'ice'), 'hurrying');
+  }
+  stand(at.cave, 0, 140); for (let i = 0; i < 2; i++) act('peck', 0.6); assert(!c.has('cave')); for (const p of c.pillars) { stand(p, 0, 40); act('peck', 0.6); act('peck', 0.6); } assert(c.has('cave'));
+  stand(c.trees[0], 0, 40); act('stomp'); assert(!c.has('pines')); stand(c.trees[2], 0, 40); act('peck'); assert(!c.has('pines')); act('stomp'); assert(c.has('pines'));
+  stand(at.camp, 0, 120); act('call'); assert(!c.has('camp')); act('call'); assert(c.has('camp')); stand(at.snowman, 0, 90); act('call'); assert(!c.has('snowman')); act('happy'); assert(c.has('snowman')); const copy = new Huddle(home, at); copy.restore(c.names); assert.equal(copy.count, 6); assert(copy.pillars.every((p) => !p.left)); assert.equal(copy.friends[6].state, 'lost');
+  stand(P(250, 5000)); assert(pet.y < Huddle.coast(250), 'penguins of this tale stay ashore'); for (let i = 0; i < 3; i++) { assert(!c.has('floe')); act('spin', 1.5); } run(3); assert(c.has('floe')); assert.equal(c.phase, 'seek'); assert.equal(c.guide({ x: 3000, y: 0 }, 1300, 800).text, 'Home');
+  stand(home, 0, 90); run(25); assert.equal(c.phase, 'storm', c.friends.map((q) => q.state).join()); run(60); assert.equal(c.phase, 'storm', 'it waits for you'); assert(c.heat < 0.25); for (let i = 0; i < 60 && c.phase === 'storm'; i++) act('hug', 1); assert.equal(c.phase, 'dawn'); run(7); assert.equal(c.phase, 'hatch'); run(20); assert.equal(c.phase, 'hatch'); assert(c.count < c.total); act('call'); run(3); assert.equal(c.phase, 'free'); assert.equal(c.count, c.total);
+  stand(home, 700, 300); run(8); assert(Math.hypot(c.chick.x - pet.x, c.chick.y - pet.y) < 120, 'the little one follows'); run(90); assert.equal(c.dark, 0); assert.equal(c.says, '');
+}
+
+// the fennec: seven things in the way of a stream, each with its own cure; the water follows your tracks; then stillness, a call, and rain
+{
+  const Creek = require('./creek.js'), Follow = require('../follow.js'), Fennec = require('../fennec.js'), P = (x, y) => ({ x, y }), at = { spring: P(-450, -1500), rock: P(400, -1150), crack: P(1250, -700), dune: P(1500, 150), dam: P(650, 650), turtle: P(-450, 560), thorns: P(-1200, 1050), lake: P(-150, 1500) }, pet = { x: 0, y: 0, action: null, t: 0, still: 0, speed: 300, play(n) { this.action = n; this.t = 0; } }; let c = new Creek(P(0, 0), at);
+  const run = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) { if (pet.action && (pet.t += 1 / 60) > 1.3) pet.action = null; c.update(1 / 60, pet); assert(Number.isFinite(pet.x + pet.y + c.flow + c.len)); assert(c.flow <= c.len + 1e-6); } }, act = (n, sec = 1.4) => { pet.play(n); run(sec); };
+  const walk = (x, y, v = 600) => { for (let i = 0; i < 1200 && Math.hypot(x - pet.x, y - pet.y) > v / 60; i++) { if (!c.leap) { const d = Math.hypot(x - pet.x, y - pet.y); pet.x += (x - pet.x) / d * v / 60; pet.y += (y - pet.y) / d * v / 60; } run(1 / 60); } };
+  assert(!c.guide({ x: -650, y: -400 }, 1300, 800), 'no help while you hurry'); pet.still = 2; run(0.1); assert(c.guide({ x: -650, y: -400 }, 1300, 800)); assert.deepEqual(pet.sound, [-450, -1500]); pet.still = 0;
+  act('dig'); act('dig'); assert.equal(c.n, 0, 'too far away');
+  const cure = { spring: ['dig', 2], rock: ['stomp', 2], dune: ['whirl', 3], dam: ['pounce', 3], turtle: ['yip', 2], thorns: ['play', 1] };
+  for (const k of Creek.NAMES) {
+    const o = at[k]; if (k === 'crack') { walk(o.x - 100, o.y); assert.equal(c.phase, 'wake'); run(0.5); walk(o.x, o.y); assert(!c.has('crack'), 'no run-up, no leap'); assert(pet.x < o.x - 60); walk(o.x - 420, o.y); walk(o.x + 150, o.y); run(1); assert(c.has('crack')); assert(pet.x > o.x + 78); walk(1450, -350); }
+    else { walk(o.x + 20, o.y - 70); assert.equal(c.phase, 'wake', k); act(k === 'dam' ? 'dig' : 'pounce'); assert.equal(c.kind, k, 'the wrong thing'); for (let i = 0; i < cure[k][1]; i++) { assert.equal(c.kind, k); act(cure[k][0]); } assert(c.has(k), k); }
+    assert.equal(c.phase, 'lead'); if (k === 'dam') { // a detour and a loop: the stream may wind, but stays finite, and what is saved comes back
+      const len = c.len; for (let i = 0; i < 6; i++) { walk(1500, 1500); walk(700, 900); } assert(c.len - len < 1500, `${c.len - len}`); const copy = new Creek(P(0, 0), at); copy.restore(JSON.parse(JSON.stringify(c.save()))); assert.equal(copy.n, 5); assert.equal(copy.phase, 'lead'); assert(Math.abs(copy.len - c.mark) < 60); for (const bad of [null, 3, { n: 99, course: [] }, { n: 2, course: [[0, 0], ['x', 1]] }]) { const q = new Creek(P(0, 0), at); q.restore(bad); assert.equal(q.n, 0); }
+    }
+  }
+  walk(at.lake.x + 40, at.lake.y - 200); assert.equal(c.phase, 'fill'); run(40); assert.equal(c.phase, 'hush', 'it waits until you keep still'); assert.equal(c.lake, 1); assert.equal(c.dark, 1); pet.still = 5; run(3.5); assert.equal(c.phase, 'thunder'); run(9); assert.equal(c.phase, 'thunder', 'and for your call'); assert(c.count < c.total); act('yip'); assert.equal(c.phase, 'rain'); run(14); assert.equal(c.phase, 'free'); assert.equal(c.count, c.total); run(30); assert(Math.hypot(c.kin[1].s.x - pet.x, c.kin[1].s.y - pet.y) < 120, 'a kit follows'); run(30); assert.equal(c.dark, 0); assert.equal(c.says, '');
+  for (let i = 1; i < c.course.length; i++) assert(Math.hypot(c.course[i][0] - c.course[i - 1][0], c.course[i][1] - c.course[i - 1][1]) < 260, `a gap in the bed at ${i}`);
+  { // the crevice with a pointer and a real fox behind it; and its ears
+    const leap = (from) => { const q = new Creek(P(0, 0), at), f = new Follow(Fennec, at.crack.x - from, at.crack.y, 0.72); Object.assign(q, { n: 2, phase: 'wake', left: 1 }); q.add(0, 0); q.add(1100, -700); let x = f.x; for (let i = 0; i < 400 && !q.has('crack'); i++) { x = Math.min(at.crack.x + 160, x + 1500 / 60); f.move(x, at.crack.y, i / 60); f.update(1 / 60); q.update(1 / 60, f); } return q.has('crack'); }; assert(leap(600)); assert(!leap(130));
+    const f = new Follow(Fennec, 0, 0, 1); f.yaw = 0; f.sound = [1000, 0]; for (let i = 0; i < 90; i++) f.update(1 / 60); const p = f.pet.lean(f, f.pose); assert(p.listen > 0.8 && Math.abs(f.yaw + p.hdYaw + p.hear - Math.PI / 2) < 0.2, 'they point at the sound');
+  }
 }
 console.log('ok');

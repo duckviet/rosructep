@@ -1,6 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const PETS = { shiba: Shiba, koi: Koi, sheep: Sheep, ...(window.Swallow && { swallow: Swallow }), ...(window.Octopus && { octopus: Octopus }) }, wanted = new URLSearchParams(location.search).get('pet');
+const PETS = { shiba: Shiba, koi: Koi, sheep: Sheep, ...(window.Swallow && { swallow: Swallow }), ...(window.Octopus && { octopus: Octopus }), ...(window.Penguin && { penguin: Penguin }), ...(window.Fennec && { fennec: Fennec }) }, wanted = new URLSearchParams(location.search).get('pet');
 const petName = Object.hasOwn(PETS, wanted) ? wanted : 'shiba', Pet = PETS[petName];
 const { wrap } = sticker(0), { clips } = Pet, FRAMES = 32, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };

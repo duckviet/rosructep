@@ -1,5 +1,5 @@
 :root { color-scheme: light; --ground: #d8e3d2; --paper: #fffdf8; --ink: #2b1b14; --text: #4d5747; --line: #bccab4; --red: #b93a22; }
-html.koi { --ground: #aedbcf; --ink: #14302f; --text: #2f5450; --line: #86bdb0; --red: #c4231a; }
+html.koi { --ground: #c4dbe8; --paper: #f8f6ee; --ink: #1b2430; --text: #3a4d6b; --line: #93b4cf; --red: #c93a22; }
 html.sheep { --ground: #cfe2cc; --ink: #17240f; --text: #40543a; --line: #a5c4a1; --red: #2f5424; }
 * { box-sizing: border-box; }
 html { background: var(--ground); }
@@ -58,10 +58,14 @@ html.play body { display: flex; flex-direction: column; height: 100dvh; overflow
 #pet { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; }
 #ball { position: fixed; left: -8px; top: -8px; z-index: 12; width: 16px; height: 16px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at -25% 50%, #0000 52%, #fff 54% 64%, #0000 66%), radial-gradient(circle at 125% 50%, #0000 52%, #fff 54% 64%, #0000 66%), #c3d631; box-shadow: 0 0 0 2.5px var(--paper), 0 3px 5px 2px #28321e40; }
-html.swallow { --ground: #c6ddf0; --ink: #1b2547; --text: #3c4a72; --line: #93b1d6; --red: #c94f2c; }
+html.swallow { --ground: #cfe6ee; --ink: #1d2c4c; --text: #42546f; --line: #8fb9cc; --red: #b8402a; }
 html.octopus { --ground: #a9dcd8; --ink: #0d2c3a; --text: #2c5562; --line: #7dbcbf; --red: #d4452c; }
-html.swallow #ball { background: radial-gradient(circle at 35% 30%, #fff6cf, #f3b63c 70%); box-shadow: 0 0 0 2.5px var(--paper), 0 0 14px 6px #ffd98099; }
-html.koi #ball { background: radial-gradient(circle at 35% 30%, #c98a52, #8a5229 70%); box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 8px #ffffff59; }
+html.penguin { --ground: #cfdff2; --ink: #16213d; --text: #40527d; --line: #9db9e0; --red: #c9372b; }
+html.fennec { --ground: #f0c892; --ink: #3a2119; --text: #75503c; --line: #d59f6c; --red: #14807c; }
+html.swallow #ball { background: #c8432a; box-shadow: 0 0 0 2.5px var(--paper), 0 2px 5px 1px #1d2c4c55; }
+html.penguin #ball { background: radial-gradient(circle at 35% 30%, #fff, #a9c9f2 75%); box-shadow: 0 0 0 2.5px #26324f, 0 3px 6px 2px #26324f55; } /* a snowball */
+html.fennec #ball { background: radial-gradient(circle at 35% 30%, #e6fbf6, #3bb5b0 45%, #14716f 85%); box-shadow: 0 0 0 2.5px var(--paper), 0 3px 6px 2px #5a2a2255; } /* a drop of water */
+html.koi #ball { background: radial-gradient(circle at 35% 30%, #ff8a68, #d8432b 70%); box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 8px #ffffff59; }
 html.sheep #ball { left: -12px; top: -12px; width: 24px; height: 24px; box-shadow: none; filter: drop-shadow(0 2px 2px #0008);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cg fill='%23fffdf5'%3E%3Cg id='a'%3E%3Cellipse cy='-7' rx='2.6' ry='4.6'/%3E%3Cellipse cy='7' rx='2.6' ry='4.6'/%3E%3C/g%3E%3Cuse href='%23a' transform='rotate(36)'/%3E%3Cuse href='%23a' transform='rotate(72)'/%3E%3Cuse href='%23a' transform='rotate(108)'/%3E%3Cuse href='%23a' transform='rotate(144)'/%3E%3C/g%3E%3Ccircle r='3.8' fill='%23f0b62f'/%3E%3C/svg%3E"); }
 @media (any-pointer: fine) { html.play, html.play * { cursor: none !important; } }

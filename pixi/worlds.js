@@ -47,24 +47,7 @@ const landsCode = function () {
   const scarecrow = () => keep('scarecrow', () => sprite(110, 150, (c) => {
     limb(c, 55, 142, 55, 60, 3.5, 3); limb(c, 12, 72, 98, 72, 3, 3); shape(c, 'M36 64H74L80 112Q55 120 30 112Z', '#4d73a0'); shape(c, 'M36 64H52L46 116 30 112Z', '#6b90ba'); shape(c, 'M36 64 12 67V79L36 80ZM74 64 98 67V79L74 80Z', '#4d73a0'); for (const [x, s] of [[12, -1], [98, 1]]) for (let i = 0; i < 6; i++) { c.strokeStyle = i % 2 ? '#e2c069' : '#c9a24a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, 73); c.lineTo(x + s * 11, 66 + i * 3); c.stroke(); }
     shape(c, 'M62 92H74V104H62Z', '#d9694c'); oval(c, 55, 48, 14, 14.5, '#ecd3a0'); oval(c, 50, 47, 1.7, 2, '#3a2a1c'); oval(c, 61, 47, 1.7, 2, '#3a2a1c'); c.strokeStyle = '#3a2a1c'; c.lineWidth = 1.5; c.stroke(new Path2D('M48 54Q55 60 62 54')); oval(c, 55, 37, 26, 6, '#c79a45'); shape(c, 'M41 37Q43 17 55 15 67 17 69 37 55 42 41 37Z', '#dcb562'); shape(c, 'M41 35Q55 41 69 35V31Q55 37 41 31Z', '#b8492f'); }));
-  const bridge = () => keep('bridge', () => sprite(170, 560, (c) => { // seen from above, leading away over the water
-    const r = random(33); for (let y = 6; y < 552; y += 13) { const b = 7 * sin(PI * y / 560); c.fillStyle = pick(['#b98a5a', '#c79868', '#ab7c4e', '#d0a475'], r()); c.fillRect(30 - b, y, 110 + 2 * b, 12); c.fillStyle = 'rgba(255,240,205,.35)'; c.fillRect(30 - b, y, 110 + 2 * b, 2); c.fillStyle = 'rgba(80,45,20,.3)'; c.fillRect(30 - b, y + 11, 110 + 2 * b, 2); }
-    const light = c.createLinearGradient(0, 0, 0, 560); light.addColorStop(0, 'rgba(50,30,20,.25)'); light.addColorStop(0.45, 'rgba(255,245,215,.25)'); light.addColorStop(1, 'rgba(50,30,20,.1)'); c.fillStyle = light; c.fillRect(24, 6, 122, 546);
-    for (const s of [0, 1]) { const X = (y) => (s ? 143 + 7 * sin(PI * y / 560) : 27 - 7 * sin(PI * y / 560)); for (const [w, col, dx] of [[12, '#9c2c1d', 1.5], [9, '#d04a33', 0], [3, '#f08a70', -2]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let y = 10; y <= 548; y += 10) c[y === 10 ? 'moveTo' : 'lineTo'](X(y) + dx, y - 14); c.stroke(); } for (let y = 26; y < 552; y += 58) { shape(c, `M${X(y) - 6} ${y + 6}V${y - 22}H${X(y) + 6}V${y + 6}Z`, '#b23a26'); oval(c, X(y), y - 23, 7.5, 5, '#3b3733'); oval(c, X(y) - 1, y - 25, 4.5, 2.6, '#6e675f'); } }
-  }));
-  const boat = () => keep('boat', () => sprite(190, 100, (c) => { glow(c, 98, 66, 88, 24, '20,70,78', 0.5); shape(c, 'M8 48Q50 18 128 22 170 28 184 50 168 76 122 80 48 82 8 48Z', '#7a5234'); shape(c, 'M14 46Q54 22 126 26 164 32 176 49 160 66 122 70 52 72 14 46Z', '#4d3322'); shape(c, 'M20 46Q56 27 126 30 158 35 169 49 154 60 122 64 56 66 20 46Z', '#a87b4e'); for (const x of [62, 104, 142]) { shape(c, `M${x} 28H${x + 13}L${x + 11} 66H${x - 2}Z`, '#c79868'); shape(c, `M${x} 28H${x + 4}L${x + 1} 66H${x - 2}Z`, '#dcb588'); } c.strokeStyle = '#8b6238'; c.lineWidth = 4; c.stroke(new Path2D('M36 78 134 34')); shape(c, 'M22 78Q24 90 38 82L42 74Q30 70 22 78Z', '#a87b4e'); }));
-  const CRAG = ['#3f4d46', '#4d5c53', '#5d6d61', '#6f7f70', '#84927f'], gate = () => keep('gate', () => sprite(230, 250, (c) => { // rocks and leaves before the falling water
-    const r = random(71), block = (x, y, a, b) => stone(c, r, x, y, a, b, 0.6, ['#46544c', '#64746a', '#87957f']);
-    for (const [x, y, a, b] of [[60, 34, 17, 11], [172, 30, 19, 12], [104, 40, 12, 8], [52, 92, 15, 13], [181, 112, 16, 15], [48, 160, 17, 15], [184, 176, 17, 14], [44, 218, 26, 17], [78, 230, 17, 10], [188, 220, 27, 18], [154, 232, 15, 9]]) block(x, y, a, b);
-    foliage(c, r, [[42, 28, 14], [192, 26, 15], [38, 122, 11], [196, 144, 12], [28, 204, 13], [208, 206, 13]], LEAF, 3.4, 0.9);
-  }));
-  const lily = (n) => keep('lily' + n, () => sprite(116, 100, (c) => { // n: three leaves, then the same with a lotus
-    const a = [0.5, 2.4, 4.3][n % 3], R = 46; c.translate(58, 58); c.scale(1, 0.74); const leaf = (q, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(cos(a) * q * 0.1, sin(a) * q * 0.1); c.arc(0, 0, q, a + 0.2, a + TAU - 0.2); c.closePath(); c.fill(); };
-    glow(c, 6, 12, 52, 50, '20,80,90', 0.45); c.translate(0, 3); leaf(R, '#4f8a55'); c.translate(0, -3); leaf(R, '#6ba35f'); leaf(R * 0.93, '#7db36c'); glow(c, -14, -16, 34, 32, '205,232,150', 0.5); c.strokeStyle = 'rgba(196,226,160,.6)'; c.lineWidth = 1.2; c.beginPath(); for (let i = 1; i < 9; i++) { const q = a + i * TAU / 9; c.moveTo(0, 0); c.lineTo(cos(q) * R * 0.78, sin(q) * R * 0.78); } c.stroke();
-    if (n > 2) { c.translate(-cos(a) * 11, -sin(a) * 11 - 5); c.scale(1.25, 1.35); for (const [k, L, W, col] of [[8, 13, 5.5, n % 2 ? '#f29db4' : '#f4e3e6'], [7, 9, 4.6, '#f9c4d0'], [5, 5, 3.4, '#fde6ea']]) for (let i = 0; i < k; i++) { const q = i * TAU / k + k; oval(c, cos(q) * L * 0.75, sin(q) * L * 0.75, L * 0.72, W, col, q); } oval(c, 0, 0, 4, 4, '#ffd25e'); }
-  }));
-
-  // ---- what the garden and the stream have in common: landmarks on a coarse grid, chunks made when asked for
+  // ---- what the garden and the stream have in common: landmarks on a coarse grid; the garden's chunks are made when asked for
   function plot({ kinds, near, origin, step, wander, rows, avoid }) {
     const names = Object.keys(kinds).filter((k) => k !== 'home'), marks = new Map(), chunks = new Map();
     const slot = (i, j) => { const r = random(seedOf(i, j, 21)), kind = near[`${i},${j}`] || (i || j ? pick(names, r()) : null); return { kind, x: origin[0] + i * step[0] + (i || j ? (r() - 0.5) * wander[0] : 0), y: origin[1] + j * step[1] + (j ? (r() - 0.5) * wander[1] : 0), r }; }; // what and where, before it is made
@@ -143,20 +126,17 @@ const landsCode = function () {
       grow: 'float grow(vec2 p, float z) { float k = smoothstep(26.0, 38.0, abs(p.y - (640.0 + 70.0 * sin(p.x / 520.0) + 25.0 * sin(p.x / 210.0 + 1.0))) + z * 7.0) * smoothstep(140.0, 156.0, p.y); for (int i = 0; i < 3; i++) k *= smoothstep(1.05, 1.13, shore(uPonds[i], p)); return k * 0.8; }' };
   }
 
-  // ================================================================ stream: seen from higher up, running to the right, now narrow, now wide
+  // ================================================================ stream: the koi's, running to the right, now narrow, now wide. Only its shape and what lies along it; pond.js draws it
   function stream() {
-    const lush = noise(random(31)), MID = round(innerHeight / 2 - 66), mid = (x) => MID + 120 * sin(x / 1100) + 60 * sin(x / 470 + 2), half = (x) => 235 + 60 * sin(x / 900 + 3.6) + 30 * sin(x / 370 + 1);
+    const lush = noise(random(31)), MID = round(innerHeight / 2 - 66), mid = (x) => MID + 120 * sin(x / 1100) + 60 * sin(x / 470 + 2), HALF = 290, half = (x) => HALF + 60 * sin(x / 900 + 3.6) + 30 * sin(x / 370 + 1);
     // some landmarks move the banks (width of that stretch, how far up and down) or set islands into the stream (place along it and off its middle, half sizes)
     const SHAPES = { fork: { cove: [800, 105, 105], isles: [[0, 0, 430, 98]] }, falls: { cove: [520, -70, 60], isles: [] }, islets: { cove: [700, 75, 75], isles: [[-360, -75, 100, 40], [-90, 80, 135, 48], [190, -80, 110, 44], [420, 70, 95, 38]] } };
     const slots = new Map(), around = (x) => { const k = round((x - 650) / 1500); if (!slots.has(k)) slots.set(k, [k - 1, k, k + 1].flatMap((i) => { const { kind, x } = land.slot(i, 0), s = SHAPES[kind]; const room = s && s.isles.length ? max(0, 262 - half(x - 250), 262 - half(x), 262 - half(x + 250)) : 0; return s ? [{ kind, cove: [x, s.cove[0], s.cove[1] + room, s.cove[2] + room], isles: s.isles.map(([dx, off, rx, ry]) => ({ x: x + dx, off, rx, ry })) }] : []; })); return slots.get(k); };
     const swell = ([X, w], x) => { const u = 1 - ((x - X) / w) ** 2; return u > 0 ? u * u : 0; }, moved = (x, k) => around(x).reduce((s, q) => s + swell(q.cove, x) * q.cove[k], 0);
     const top = (x) => mid(x) - half(x) - moved(x, 2) + 9 * sin(x / 130) + 5 * sin(x / 47 + 1), low = (x) => mid(x) + half(x) + moved(x, 3) + 8 * sin(x / 150 + 2) + 4 * sin(x / 41);
     const rough = (e, a) => 1 + 0.07 * sin(3 * a + ((e.x % TAU) + TAU) % TAU) + 0.04 * sin(5 * a), off = (e, x, y) => { const u = (x - e.x) / e.rx, v = (y - mid(x) - e.off) / e.ry; return (hypot(u, v) / rough(e, Math.atan2(v, u)) - 1) * e.ry; }; // off: how far from an island's shore
-    const islesAt = (x) => around(x).flatMap((q) => q.isles), fallsAt = (x) => around(x).filter((q) => q.kind === 'falls').map((q) => [q.cove[0], top(q.cove[0]) + 14]);
-    const bed = ([X, Y], y) => X + 34 * sin((Y - 205 - y) / 85), wide = (f, y) => 25 + 25 * clamp(1 - (f[1] - 204 - y) / 110) ** 2, brook = (f, x, y) => (y < f[1] - 200 ? wide(f, y) - abs(x - bed(f, y)) : -999); // the brook that feeds a waterfall, wider towards the edge
-    const rise = (f, x) => 190 * max(0, 1 - ((x - f[0]) / 420) ** 2) ** 1.2, brow = (f, x) => top(x) - rise(f, x) + min(1, rise(f, x) / 40) * (5 * sin(x / 23) + 3 * sin(x / 9)); // the hill it falls from: height of its rock face, and the upper edge of that
-    const inside = (x, y) => fallsAt(x).reduce((d, f) => max(d, brook(f, x, y), rise(f, x) > 8 ? min(y - brow(f, x), top(x) - y) + 12 : -999), islesAt(x).reduce((d, e) => min(d, off(e, x, y)), min(y - top(x), low(x) - y)));
-    const rim = (e, n) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, k = rough(e, a), x = e.x + cos(a) * k * e.rx; return [x, mid(x) + e.off + sin(a) * k * e.ry]; });
+    const islesAt = (x) => around(x).flatMap((q) => q.isles);
+    const inside = (x, y) => islesAt(x).reduce((d, e) => min(d, off(e, x, y)), min(y - top(x), low(x) - y));
     const bar = (e, x) => (e.ry * 1.1 + 24) * sqrt(max(0, 1 - ((x - e.x) / (e.rx * 1.06 + 24)) ** 2)); // half the height a fish must keep off
     const sideOf = (e, x, y) => (y < mid(x) + e.off ? -1 : 1);
     function ashore(p) { for (const e of islesAt(p.x)) { const b = bar(e, p.x), c = mid(p.x) + e.off; if (abs(p.y - c) < b) p.y = c + sideOf(e, p.x, p.y) * b; } }
@@ -172,89 +152,23 @@ const landsCode = function () {
       for (const e of islesAt(x)) { const u = (x - e.x) / (e.rx * 1.3); if (abs(u) >= 1) continue; const c = mid(x) + e.off, side = top(e.x) + 34 + v * (low(e.x) - top(e.x) - 68) < mid(e.x) + e.off ? -1 : 1, q = (e.ry * 1.1 + 34) * sqrt(1 - u * u); y = c + side * hypot(y - c, q); }
       return clamp(y, a - 8, b + 8);
     }
-    const pad = (m, r, x, y, s, lotus) => m.things.push({ pad: true, pic: lily(floor(r() * 3) + (lotus ? 3 : 0)), x, y, s, a: r() * 9, ox: 0, oy: 0 });
-    const shores = (m, r, list) => { for (const e of list) rim(e, floor((e.rx + e.ry) / 5)).forEach(([x, y], i) => { if (r() < 0.75) m.clumps.push(clump(r, x, y + 4, r() < 0.16 ? 24 + r() * 12 : 8 + r() * 9, 0.2 + r() * 0.6, 6)); }); };
-    function hill(c, f, edge) { // the bank rises to a hill whose side is bare rock: blocks laid in rows, lit from the upper left
-      const [X] = f, x0 = X - 408, x1 = X + 408, face = new Path2D(); for (let x = x0; x <= x1; x += 6) face[x === x0 ? 'moveTo' : 'lineTo'](x, edge(x)); for (let x = x1; x >= x0; x -= 6) face.lineTo(x, top(x) + 7 + 3 * sin(x / 17)); face.closePath();
-      shade(c, X + 40, top(X) + 22, 430, 52, 0.55); c.fillStyle = '#27342e'; c.fill(face); c.save(); c.clip(face);
-      const at = (i, j) => { const q = random(seedOf(i, j, 51)), x = X + i * 40 + (j % 2 ? 20 : 0) + (q() - 0.5) * 20; return [x, top(X + i * 40) + 14 - j * 29 + (q() - 0.5) * 13]; };
-      for (let j = 7; j >= 0; j--) for (let i = -11; i <= 11; i++) {
-        const q = random(seedOf(i, j, 52)), two = q() < 0.3 ? 2 : 1, [a, b, d, e] = [at(i, j + 1), at(i + two, j + 1), at(i + two, j), at(i, j)], cx = (a[0] + b[0] + d[0] + e[0]) / 4, cy = (a[1] + b[1] + d[1] + e[1]) / 4, P = new Path2D(), pts = [a, b, d, e].map(([x, y]) => [cx + (x - cx) * 0.86, cy + (y - cy) * 0.82]);
-        pts.forEach(([x, y], k) => { const [u, v] = pts[(k + 1) % 4]; if (!k) P.moveTo((x + u) / 2, (y + v) / 2); const [g, h] = pts[(k + 2) % 4]; P.quadraticCurveTo(u, v, (u + g) / 2, (v + h) / 2); }); P.closePath();
-        const tone = clamp(0.34 + j * 0.055 - (cx - X) / 1500 + (q() - 0.5) * 0.42), g = c.createLinearGradient(cx - 8, cy - 18, cx + 8, cy + 18); g.addColorStop(0, pick(CRAG, tone + 0.2)); g.addColorStop(1, pick(CRAG, tone - 0.18)); c.fillStyle = g; c.strokeStyle = pick(CRAG, tone - 0.1); c.lineWidth = 7; c.stroke(P); c.fill(P);
-        c.strokeStyle = 'rgba(222,228,198,.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(pts[0][0] + 4, pts[0][1] + 1); c.lineTo(pts[1][0] - 5, pts[1][1] + 1); c.stroke();
-        if (q() < 0.38) for (let k = 0; k < 9; k++) oval(c, pts[0][0] + q() * (pts[1][0] - pts[0][0]), pts[0][1] - 2 + q() * 8, 2 + q() * 4, 1.4 + q() * 2, pick(['#55762f', '#6d8f3b', '#8dac4c'], q()));
-      }
-      shade(c, X, top(X) - 80, 105, 150, 0.75); const wet = c.createLinearGradient(0, top(X) - 190, 0, top(X)); wet.addColorStop(0, '#2a7479'); wet.addColorStop(1, '#174a50'); c.fillStyle = wet; c.fillRect(X - 46, top(X) - 200, 92, 210);
-      const along = (dy) => { const P = new Path2D(); for (let x = x0; x <= x1; x += 6) P[x === x0 ? 'moveTo' : 'lineTo'](x, edge(x) + dy); return P; }; c.strokeStyle = 'rgba(6,18,10,.32)'; for (const [w, dy] of [[34, 8], [20, 6], [10, 4]]) { c.lineWidth = w; c.stroke(along(dy)); }
-      const damp = c.createLinearGradient(0, top(X) - 40, 0, top(X) + 10); damp.addColorStop(0, 'rgba(8,40,40,0)'); damp.addColorStop(1, 'rgba(8,40,40,.55)'); c.fillStyle = damp; c.fillRect(x0, top(X) - 60, x1 - x0, 90);
-      const r = random(53); foliage(c, r, [[X - 118, top(X) - 112, 16], [X - 210, top(X) - 58, 18], [X + 128, top(X) - 86, 15], [X + 226, top(X) - 66, 19], [X - 292, top(X) - 26, 15], [X + 96, top(X) - 24, 13]], LEAF, 3.8, 0.9); c.restore();
-      for (let x = x0 + 14; x < x1 - 14; x += 2.6) { if (abs(x - X) < 52) continue; const y = edge(x), l = 5 + r() * 13; c.strokeStyle = pick(EVE.slice(1), 0.15 + r() * 0.75); c.lineWidth = 1.6 + r() * 1.6; c.beginPath(); c.moveTo(x, y - 5); c.quadraticCurveTo(x + (r() - 0.4) * 5, y + 1, x + (r() - 0.5) * 9, y + l); c.stroke(); } // grass hanging over the edge
-    }
-    const kinds = {
-      bridge(m, r) { let best = m.x; for (let x = m.x - 420; x < m.x + 420; x += 20) if (half(x) < half(best)) best = x; m.x = best; const a = top(best) - 62, b = low(best) + 62; m.ground = (c) => { c.fillStyle = 'rgba(20,70,78,.3)'; c.fillRect(best - 34, a + 40, 112, b - a - 60); for (const y of [a, b]) { glow(c, best, y, 110, 46, '128,112,72', 0.8); } }; m.things.push({ parts: [bridge().cv], w: 170, h: b - a, oy: b - a, x: best, y: b, over: true, hideW: 90, hideH: b - a }); for (const [x, y] of [[-130, a + 4], [130, a + 4], [-130, b + 34], [130, b + 34]]) lamp(m, best + x, y, r); },
-      lotus(m, r) { const got = []; for (let i = 0; i < 400 && got.length < 34; i++) { const x = m.x + (r() + r() - 1) * 520, y = top(x) + 30 + r() * (2 * half(x) - 60), s = 0.6 + r() * 0.55; if (got.every((q) => hypot(q[0] - x, (q[1] - y) * 1.3) > 40 * (s + q[2]))) { got.push([x, y, s]); pad(m, r, x, y, s, r() < 0.5); } } },
-      rapids(m, r) { m.rush = true; const list = []; for (let i = 0; i < 200 && list.length < 13; i++) { const x = m.x + (r() - 0.5) * 420, y = top(x) + 24 + r() * (2 * half(x) - 48), s = 0.7 + r() * 0.8; if (list.every((q) => hypot(q[0] - x, q[1] - y) > 92)) list.push([x, y, s]); } m.walls = list.map(([x, y, s]) => [x, y - 2, 30 * s + 16]); m.ground = (c) => list.forEach(([x, y, s], i) => rock(c, random(i + 9), x, y, s)); },
-      torii(m, r) { const y = mid(m.x) + 40; m.ground = (c) => { for (const s of [-1, 1]) glow(c, m.x + s * 88 + 12, y + 4, 60, 18, '20,70,78', 0.6); }; m.things.push({ parts: [torii().cv], w: 300, h: 250, x: m.x, y, hideW: 130, hideH: 210 }); plantTree(m, 'cherry', m.x - 60, top(m.x - 60) - 70, r); plantTree(m, 'cherry', m.x + 250, top(m.x + 250) - 60, r); },
-      falls(m, r) {
-        const y = top(m.x) + 14, f = [m.x, y], edge = (x) => brow(f, x); m.fall = f;
-        const list = [[-385, 10, 0.9], [-330, 22, 0.6], [-160, 30, 0.95], [-112, 58, 0.6], [142, 36, 1], [190, 66, 0.6], [330, 14, 0.8], [392, 4, 1]].map(([dx, dy, s]) => [m.x + dx, top(m.x + dx) + dy, s]);
-        m.ground = (c) => { hill(c, f, edge); list.forEach(([x, y, s], i) => rock(c, random(i + 30), x, y, s)); };
-        m.things.push({ parts: [gate().cv], w: 230, h: 250, oy: 236, x: m.x, y, fall: true, hideW: 1, hideH: 1 }); m.walls.push([m.x - 60, y - 40, 84], [m.x, y - 40, 84], [m.x + 60, y - 40, 84]); for (const [x, y, s] of list) m.walls.push([x, y - 2, 30 * s + 16]);
-        put(m, shrub(0), m.x - 158, edge(m.x - 158) - 12, 60, { sway: 0.02 }, r); put(m, shrub(1), m.x + 172, edge(m.x + 172) - 14, 60, { sway: 0.02 }, r); plantTree(m, 'maple', m.x + 318, edge(m.x + 318) - 40, r); plantTree(m, 'cherry', m.x - 330, edge(m.x - 330) - 46, r);
-        for (let x = m.x - 400; x < m.x + 400; x += 13 + r() * 16) if (abs(x - m.x) > 62) m.clumps.push(clump(r, x, edge(x) - 1, 8 + r() * 9, 0.4 + r() * 0.5, 6));
-      },
-      fork(m, r) {
-        const e = around(m.x).find((q) => q.kind === 'fork' && q.cove[0] === m.x).isles[0], at = (dx, dy) => [m.x + dx, mid(m.x + dx) + dy]; shores(m, r, [e]);
-        plantTree(m, 'cherry', ...at(-190, 24), r); plantTree(m, 'maple', ...at(165, 30), r); lamp(m, ...at(-20, 44), r); put(m, shrub(1), ...at(-310, 18), 50, { sway: 0.02 }, r); put(m, shrub(0), ...at(300, 14), 50, { sway: 0.02 }, r);
-        for (let i = 0; i < 5; i++) family(r, m.blooms, ...at((r() - 0.5) * 600, (r() - 0.5) * 90), ['daisy', 'buttercup', 'bell'], (x, y) => off(e, x, y) < -16);
-        for (const [dx, dy, s] of [[-520, -30, 0.8], [-560, 40, 0.65], [530, 30, 0.75], [575, -30, 0.6]]) pad(m, r, ...at(dx, dy), s, dx > 0);
-      },
-      islets(m, r) {
-        const list = around(m.x).find((q) => q.kind === 'islets' && q.cove[0] === m.x).isles; shores(m, r, list); const on = (i, dx, dy) => { const e = list[i], x = e.x + dx; return [x, mid(x) + e.off + dy]; };
-        plantTree(m, 'cherry', ...on(1, 10, 12), r); put(m, shrub(2), ...on(0, 0, 14), 50, { sway: 0.02 }, r); lamp(m, ...on(2, 20, 12), r); put(m, shrub(1), ...on(3, -4, 14), 50, { sway: 0.02 }, r);
-        for (const [dx, dy, s] of [[-210, 30, 0.7], [60, -20, 0.75], [300, 10, 0.65], [-480, 40, 0.8]]) pad(m, r, m.x + dx, mid(m.x + dx) + dy, s, r() < 0.6);
-      },
-      maples(m, r) { for (const [x, d] of [[-300, -58], [-20, -80], [270, -56]]) plantTree(m, 'maple', m.x + x, top(m.x + x) + d, r); plantTree(m, 'maple', m.x - 150, low(m.x - 150) + 270, r); plantTree(m, 'maple', m.x + 180, low(m.x + 180) + 262, r); },
-      landing(m, r) { const y = low(m.x); m.ground = (c) => { const q = random(8); c.fillStyle = 'rgba(20,70,78,.3)'; c.fillRect(m.x - 22, y - 84, 62, 100); for (let i = 0; i < 14; i++) { c.fillStyle = pick(['#b98a5a', '#c79868', '#ab7c4e'], q()); c.fillRect(m.x - 30, y - 92 + i * 11, 60, 10); } for (const [dx, dy] of [[-30, -88], [28, -88], [-30, -20], [28, -20]]) { oval(c, m.x + dx, y + dy, 6, 5, '#6e4e34'); oval(c, m.x + dx, y + dy - 3, 5, 3.5, '#a87b4e'); } }; m.things.push({ parts: [boat().cv], w: 190, h: 100, oy: 60, x: m.x + 140, y: y - 72, bob: true, hideW: 95, hideH: 40 }); m.walls.push([m.x, y - 50, 56], [m.x + 105, y - 72, 46], [m.x + 175, y - 72, 46]); put(m, house(), m.x - 40, low(m.x) + 285, 175, { hideW: 1, hideH: 1, light: HOME }, r); },
+    const kinds = { // what of a landmark the rules and the fish must know; pond.js sets it out
+      bridge(m) { let best = m.x; for (let x = m.x - 420; x < m.x + 420; x += 20) if (half(x) < half(best)) best = x; m.x = best; },
+      lotus(m, r) { m.pads = []; for (let i = 0; i < 400 && m.pads.length < 30; i++) { const x = m.x + (r() + r() - 1) * 520, y = top(x) + 34 + r() * (2 * half(x) - 68), s = 0.6 + r() * 0.55; if (m.pads.every((q) => hypot(q[0] - x, (q[1] - y) * 1.3) > 46 * (s + q[2]))) m.pads.push([x, y, s]); } },
+      rapids(m, r) { m.rocks = []; for (let i = 0; i < 200 && m.rocks.length < 13; i++) { const x = m.x + (r() - 0.5) * 420, y = top(x) + 30 + r() * (2 * half(x) - 60), s = 0.7 + r() * 0.8; if (m.rocks.every((q) => hypot(q[0] - x, q[1] - y) > 100)) m.rocks.push([x, y, s]); } m.walls = m.rocks.map(([x, y, s]) => [x, y - 2, 30 * s + 16]); },
+      torii() {}, fork() {}, islets() {},
+      falls(m) { const y = top(m.x) + 14; m.fall = [m.x, y]; m.walls = [-60, 0, 60].map((dx) => [m.x + dx, y - 40, 84]); },
+      landing(m) { m.walls = [[m.x + 10, low(m.x) - 40, 60]]; },
     };
     const land = plot({ kinds, near: { '1,0': 'falls', '-1,0': 'fork', '2,0': 'bridge', '-2,0': 'lotus', '3,0': 'islets', '-3,0': 'rapids', '4,0': 'torii', '-4,0': 'landing', '-5,0': 'falls' }, origin: [650, 0], step: [1500, 1], wander: [260, 0], rows: [0, 0], avoid: (m) => { m.y = mid(m.x); } });
-    const stones = (X, pad, f) => { for (let i = floor((X - pad) / 170); i <= (X + CHUNK + pad) / 170; i++) { const r = random(seedOf(i, 1, 42)), x = i * 170 + r() * 110, up = r() < 0.5; if (r() < 0.68) f(x, up ? top(x) + 6 : low(x) - 3, 0.65 + r() * 0.55, r); } };
-    const chunk = land.chunk((q, r, X, Y) => {
-      const has = (y) => y >= Y && y < Y + CHUNK, dry = (d) => (x, y) => inside(x, y) < -d, near = land.marksIn(X, Y, X + CHUNK, Y + CHUNK, 420);
-      for (const [edge, dy] of [[top, 3], [low, 5]]) for (let x = X; x < X + CHUNK; x += 7 + r() * 15) { const y = edge(x) + dy, k = [r(), r()]; if (lush(x / 80, dy * 9) > 0.36 && has(y) && !(edge === top && near.some((m) => m.fall && abs(m.x - x) < 190))) q.clumps.push(clump(r, x, y, 9 + k[0] * 10, lush(x / 90, dy), 6)); }
-      for (let i = 0; i < 4; i++) { const below = r() < 0.6, X0 = X + r() * CHUNK; for (let k = 0; k < 6; k++) { const x = X0 + (r() - 0.5) * 60, y = below ? low(x) + 6 : top(x) + 4, h = (below ? 40 : 25) + r() * 16; if (has(y)) { q.clumps.push(clump(r, x, y, h, 0.1 + r() * 0.5, 5)); if (below && k < 3) q.blooms.push({ x: x + 3, y, h: 30 + r() * 14, s: 15, art: cattail(), tip: 0.5 }); } } }
-      for (let i = 0; i < 60; i++) { const x = X + r() * CHUNK, y = Y + r() * CHUNK, size = 9 + r() * 10; if (inside(x, y) < -18 && lush(x / 95 + 20, y / 55) > 0.5 + r() * 0.14) q.clumps.push(clump(r, x, y, size, lush(x / 210, y / 105), 7)); }
-      for (let i = 0; i < 6; i++) family(r, q.blooms, X + r() * CHUNK, Y + r() * CHUNK, ['daisy', 'buttercup', 'bell'], dry(16));
-      for (let i = 0; i < 3; i++) { const x = X + 40 + r() * (CHUNK - 80), y = Y + r() * CHUNK, k = r(), d = -inside(x, y), below = y > mid(x); if (d < 46 || near.some((m) => abs(m.x - x) < 430 && m.kind !== 'lotus' && m.kind !== 'rapids')) continue; if (k < 0.42) { if (!below || d > 235) plantTree(q, k < 0.22 ? 'cherry' : 'maple', x, y, r); } else if (!below || d > 95) put(q, shrub(floor(r() * 3)), x, y, 66, { sway: 0.02 }, r); }
-      for (let i = 0; i < 3; i++) { const x = X + r() * CHUNK, up = r() < 0.5, y = up ? top(x) + 34 + r() * 30 : low(x) - 34 - r() * 30, s = 0.6 + r() * 0.4, lotus = r() < 0.4; if (has(y) && r() < 0.6 && near.every((m) => abs(m.x - x) > 330)) pad(q, r, x, y, s, lotus); }
-    });
-    const cattail = () => keep('cattail', () => sprite(18, 18, (c) => { oval(c, 9, 10, 3, 8, '#6b4129'); oval(c, 8, 8, 1.1, 5.5, '#9a6a45'); }).cv);
-    const paint = (q) => canvas(q, GROUND, (c, X, Y) => {
-      let wetIn = 0, all = 1; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const d = inside(X + i * 64, Y + j * 64); if (d > -20) wetIn = 1; if (d < 24) all = 0; }
-      if (!all) { patches(c, q, lush); nap(c, random(seedOf(q.cx, q.cy, 43)), lush, X, Y, CHUNK, CHUNK, () => 1.1, EVE); }
-      if (wetIn) {
-        const line = (edge) => { const P = new Path2D(); for (let x = X - 40; x <= X + CHUNK + 40; x += 8) P[x === X - 40 ? 'moveTo' : 'lineTo'](x, edge(x)); return P; }, a = line(top), b = line(low), body = new Path2D(a); for (let x = X + CHUNK + 40; x >= X - 40; x -= 8) body.lineTo(x, low(x)); body.closePath();
-        const isles = islesAt(X + CHUNK / 2).filter((e) => abs(e.x - X - CHUNK / 2) < e.rx * 1.12 + CHUNK / 2 + 40).map((e) => { const P = new Path2D(); rim(e, 90).forEach(([x, y], i) => P[i ? 'lineTo' : 'moveTo'](x, y)); P.closePath(); body.addPath(P); return P; });
-        for (const f of fallsAt(X + CHUNK / 2)) if (abs(f[0] - X - CHUNK / 2) < CHUNK / 2 + 90 && Y < f[1] - 194) { const P = new Path2D(), y0 = f[1] - 194; for (let y = y0; y > y0 - 1400; y -= 12) P[y === y0 ? 'moveTo' : 'lineTo'](bed(f, y) - wide(f, y), y); for (let y = y0 - 1392; y <= y0; y += 12) P.lineTo(bed(f, y) + wide(f, y), y); P.closePath(); body.addPath(P); isles.push(P); }
-        const edge = (w, col) => { c.lineWidth = w; c.strokeStyle = col; c.stroke(a); c.stroke(b); for (const P of isles) c.stroke(P); }; edge(24, 'rgba(16,36,14,.45)'); edge(14, '#6f6440'); edge(8, '#a08f60');
-        c.save(); c.clip(body, 'evenodd'); c.fillStyle = '#226f73'; c.fillRect(X, Y, CHUNK + 1, CHUNK + 1); for (const w of [230, 165, 110, 64]) edge(w, 'rgba(126,206,184,.15)');
-        for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const r = random(seedOf(q.cx + i, q.cy + j, 44)); for (let k = 0; k < 90; k++) { const s = 5 + r() * 15, x = (q.cx + i + r()) * CHUNK, y = (q.cy + j + r()) * CHUNK, t = r(); if (x < X - 20 || x > X + CHUNK + 20 || y < Y - 20 || y > Y + CHUNK + 20) continue; oval(c, x + 2, y + 3, s, s * 0.7, 'rgba(6,44,52,.18)', t); oval(c, x, y, s, s * 0.68, ['rgba(150,204,184,.2)', 'rgba(20,84,90,.3)', 'rgba(214,204,150,.2)', 'rgba(70,146,140,.26)'][k % 4], t); } }
-        edge(42, 'rgba(6,50,56,.2)'); edge(26, 'rgba(6,50,56,.24)'); edge(10, '#a08f60'); c.restore();
-      }
-      stones(X, 60, (x, y, s, r) => { if (y > Y - 50 && y < Y + CHUNK + 50) rock(c, r, x, y, s); });
-      for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) markGround(c, chunk(q.cx + i, q.cy + j), X, Y); for (const m of land.marksIn(X, Y, X + CHUNK, Y + CHUNK, 620)) markGround(c, m, X, Y);
-    });
-    return { ...land, chunk, paint, base: GROUND, pal: EVE, stem: '#5a8a40', swims: true, reach: [7900, 900], bit: '#8fb052', tip: [0.84, 0.82, 0.38], dim: [0.62, 0.74, 0.8], edge: 0.42, sun: 1.1, left: true, drift: { kind: 'petal', n: 16, motes: 30 }, mid, top_: top, low_: low, inside, ashore, via, lane, islesAt, coves: (x) => around(x).map((q) => q.cove), shoal: 14, frames: () => film('swim', Koi, 'walk', 20, PI / 2, 'red', [210, 150, 105, 66]),
-      bound(cam, w, h, dt) { const x = cam.x + w / 2, room = (low(x) - top(x)) * 0.275, lift = around(x).reduce((s, q) => s + (q.kind === 'falls' ? swell(q.cove, x) * 120 : 0), 0), c = mid(x) - h / 2 + 66 - lift, y = clamp(cam.y, c - room, c + room + lift); cam.y += (y - cam.y) * (1 - Math.exp(-6 * dt)); },
-      area: (cam, h, pet) => ({ top: top(pet.x) + 40 - cam.y, bottom: min(h - 120, low(pet.x) - 40 - cam.y) }),
-      wet: `float mid_(float x) { return ${f1(MID)} + 120.0 * sin(x / 1100.0) + 60.0 * sin(x / 470.0 + 2.0); } uniform vec4 uCoves[3]; uniform vec4 uIsles[8]; float half_(float x) { return 235.0 + 60.0 * sin(x / 900.0 + 3.6) + 30.0 * sin(x / 370.0 + 1.0); }
-        float brook_(vec4 f, vec2 p) { float y = f.y - 204.0 - p.y, k = clamp(1.0 - y / 110.0, 0.0, 1.0); return y < -4.0 ? -999.0 : 25.0 + 25.0 * k * k - abs(p.x - f.x - 34.0 * sin((y - 1.0) / 85.0)); }
-        float wet(vec2 p) { float x = p.x, m = mid_(x), h = half_(x), up = h, down = h; for (int i = 0; i < 3; i++) { vec4 c = uCoves[i]; float u = (x - c.x) / c.y; u = max(0.0, 1.0 - u * u); u *= u; up += u * c.z; down += u * c.w; }
-          float d = min(p.y - (m - up + 9.0 * sin(x / 130.0) + 5.0 * sin(x / 47.0 + 1.0)), m + down + 8.0 * sin(x / 150.0 + 2.0) + 4.0 * sin(x / 41.0) - p.y);
+    return { marksIn: land.marksIn, mid, top_: top, low_: low, inside, ashore, via, lane, islesAt, coves: (x) => around(x).map((q) => q.cove),
+      bound(cam, w, h, dt) { const x = cam.x + w / 2, room = (low(x) - top(x)) * 0.24, lift = around(x).reduce((s, q) => s + (q.kind === 'falls' ? swell(q.cove, x) * 190 : 0), 0), c = mid(x) - h / 2 + 50 - lift, y = clamp(cam.y, c - room, c + room + lift); cam.y += (y - cam.y) * (1 - Math.exp(-6 * dt)); },
+      area: (cam, h, pet) => ({ top: max(70, top(pet.x) + 40 - cam.y), bottom: min(h - 120, low(pet.x) - 40 - cam.y) }),
+      wet: `uniform vec4 uCoves[3]; uniform vec4 uIsles[8]; float mid_(float x) { return ${f1(MID)} + 120.0 * sin(x / 1100.0) + 60.0 * sin(x / 470.0 + 2.0); } float half_(float x) { return ${f1(HALF)} + 60.0 * sin(x / 900.0 + 3.6) + 30.0 * sin(x / 370.0 + 1.0); }
+        vec2 wet(vec2 p) { float x = p.x, m = mid_(x), h = half_(x), up = h, down = h; for (int i = 0; i < 3; i++) { vec4 c = uCoves[i]; float u = (x - c.x) / c.y; u = max(0.0, 1.0 - u * u); u *= u; up += u * c.z; down += u * c.w; }
+          float far = p.y - (m - up + 9.0 * sin(x / 130.0) + 5.0 * sin(x / 47.0 + 1.0)), d = min(far, m + down + 8.0 * sin(x / 150.0 + 2.0) + 4.0 * sin(x / 41.0) - p.y);
           for (int i = 0; i < 8; i++) { vec4 e = uIsles[i]; if (e.w <= 0.0 || abs(x - e.x) > e.z * 1.5) continue; vec2 q = vec2((x - e.x) / e.z, (p.y - m - e.y) / e.w); float a = atan(q.y, q.x + 1e-5); d = min(d, (length(q) / (1.0 + 0.07 * sin(3.0 * a + mod(e.x, 6.2831853)) + 0.04 * sin(5.0 * a)) - 1.0) * e.w); }
-          for (int i = 0; i < 2; i++) { vec4 f = uFalls[i]; if (f.w > 0.0) d = max(d, brook_(f, p)); } return d; }`,
-      flow: 85, squash: 0.74, grow: 'float grow(vec2 p, float z) { float w = -wet(p), k = 1.0; for (int i = 0; i < 2; i++) { vec4 f = uFalls[i]; float u = (p.x - f.x) / 420.0; if (f.w > 0.0 && abs(u) < 1.0 && brook_(f, p) < 0.0) { float h = 190.0 * pow(1.0 - u * u, 1.2); k *= 1.0 - step(8.0, h) * step(w, h - 2.0); } } return smoothstep(6.0, 20.0, w + z * 6.0) * 0.8 * k; }' };
+          return vec2(d, far); }` }; // as inside() and top(): how far from a shore, how far below the upper bank
   }
 
   // ================================================================ meadow, as it is in ../scene.js
