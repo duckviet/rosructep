@@ -14,17 +14,17 @@ const Looks = (() => {
   // four crayons for grass, from shade to sun; green(): how far a colour of the ground is grass, which they then cover; paper(): its pits
   const CRAYONS = `vec3 crayon(float L) { return L < 0.25 ? vec3(0.09, 0.40, 0.23) : L < 0.5 ? vec3(0.24, 0.57, 0.27) : L < 0.75 ? vec3(0.53, 0.73, 0.31) : vec3(0.88, 0.86, 0.42); } float green(vec3 c) { return smoothstep(0.1, 0.24, (c.g - max(c.r * 0.93, c.b)) / (c.g + 0.01)); }
     float paper(vec2 p) { return noise(p * 0.5) * 0.6 + noise(p * 1.25) * 0.4; }`;
-  // a pass is { more, body } for Stage.area, with uPage the finished picture and uNight how dark it is
+  // a pass is { more, body } for Stage.area, with uPage the finished picture
   const passes = {
-    // drawn over in wax: everything shifts a little along the strokes, and the white of the paper shows in its pits. They lie in the world, not on the screen
-    crayon: { more: `uniform float uNight; ${CRAYONS}`, body: `
-    vec2 d = vec2(0.75, -0.66), n = vec2(0.66, 0.75), q = vec2(dot(p, d), dot(p, n)); float line = noise(q / vec2(30.0, 2.4)), wide = noise(q / vec2(46.0, 7.0) + 5.0), pits = paper(p);
+    // drawn over in wax: everything shifts a little along the strokes. They lie in the world, not on the screen
+    crayon: { more: '', body: `
+    vec2 d = vec2(0.75, -0.66), n = vec2(0.66, 0.75), q = vec2(dot(p, d), dot(p, n)); float line = noise(q / vec2(30.0, 2.4)), wide = noise(q / vec2(46.0, 7.0) + 5.0);
     vec3 c = texture(uPage, vAt + (d * (line - 0.5) * 3.6 + n * (noise(p / 7.0) - 0.5) * 2.0) / uView.zw).rgb; c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.14) * (0.9 + 0.13 * line + 0.1 * wide);
-    color = vec4(mix(c, vec3(0.99, 0.97, 0.89) * mix(vec3(1.0), vec3(0.36, 0.42, 0.6), uNight), 0.75 * smoothstep(0.25, 0.14, pits + 0.16 * (line - 0.5))), 1.0);` },
+    color = vec4(c, 1.0);` },
   };
 
   // Every blade or stroke takes the light that falls on its root, so the edge of a shadow is made of blades.
-  // room: px of ground for each tuft; blades to a tuft, their joints from foot to tip, how much they narrow; feet: it also grows before the feet of animals; ground: the ground under it; dim, edge, sun: strength of the shade, the dark rim, the sunlight; shaders(): see scene.js for lay(), thrown() and the uniforms
+  // room: px of ground for each tuft; blades to a tuft, their joints from foot to tip, how much they narrow; feet: it also grows before the feet of animals; ground: the ground under it; flecks: what lies on the grass but under all that stands on it; dim, edge, sun: strength of the shade, the dark rim, the sunlight; shaders(): see scene.js for lay(), thrown() and the uniforms
   const grass = {
     // thin, long and bent each its own way, one colour from root to tip or nearly so
     blades: { room: 52, blades: 3, joints: [0.2, 0.6, 1], narrow: 0.35, feet: true, dim: 0.75, more: '', ground: 'c = mix(c, mix(vec3(0.07, 0.2, 0.07), vec3(0.42, 0.55, 0.2), m.r), 0.6 * m.a * (1.0 - in_)); c *= mix(mix(vec3(0.58, 0.68, 0.72), vec3(1.1, 1.08, 0.95), m.r), vec3(1.0), in_ * 0.6);',
@@ -41,7 +41,9 @@ const Looks = (() => {
       vColor = vec4(c * mix(0.8, 1.1, up) * (0.92 + 0.16 * r.z), 1.0); vEdge = vec2(aBlade.x, 0.85 - 0.6 * up * up); gl_Position = tall < 2.5 ? vec4(2.0, 2.0, 0.0, 1.0) : place(at);
     }`, 'in vec4 vColor; in vec2 vEdge; out vec4 color; void main() { color = vColor * clamp(vEdge.y + 0.5 - abs(vEdge.x), 0.0, 1.0); }'] },
     // thick strokes of wax that lean one way, planted in their middle; an animal lies on top. Where the ground is not grass (fallen petals, light of a lamp) they take its colour
-    strokes: { room: 62, blades: 1, joints: [0, 0.5, 1], narrow: 0, feet: false, dim: 0.45, edge: 0.12, sun: 0.45, more: CRAYONS, ground: 'c = mix(c, crayon(m.r * 0.66), green(c) * (1.0 - in_));',
+    strokes: { room: 62, blades: 1, joints: [0, 0.5, 1], narrow: 0, feet: false, dim: 0.45, edge: 0.12, sun: 0.45, more: CRAYONS,
+      flecks: 'float line = noise(vec2(dot(p, vec2(0.75, -0.66)) / 30.0, dot(p, vec2(0.66, 0.75)) / 2.4)); color = vec4(0.99, 0.97, 0.89, 1.0) * 0.6 * green(texture(uGround, vAt).rgb) * step(wet(p), 0.0) * smoothstep(0.25, 0.14, paper(p) + 0.16 * (line - 0.5));', // the white of the paper in the pits of the wax
+      ground: 'c = mix(c, crayon(m.r * 0.66), green(c) * (1.0 - in_));',
       shaders: ({ NOISE, LAY, PLACE }) => [`
     in vec3 aBlade; in vec4 aSeat; out vec4 vColor; out vec4 vAt; uniform sampler2D uGround; uniform vec2 uSpan; ${NOISE} ${LAY} ${CRAYONS} ${PLACE}
     void main() {

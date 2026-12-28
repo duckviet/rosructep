@@ -18,11 +18,15 @@
   const BRUSH = Looks.brush(77, { turn: -0.62, sway: 2.6, stray: 0.5, long: [10, 15], wide: [2.6, 3.4] }), TRACKS = Looks.tracks();
   const screen = (body, blend, more = '', textures = {}) => area({ body, blend, more: `uniform vec4 uMood, uIce, uLamps[${LAMPS}]; ${more}`, shared, textures });
   const ground = screen(`
-    vec4 brush = texture(uBrush, p / 512.0); vec2 raw = p, off = (brush.xy - 0.502) * 64.0, near = p - off * 0.34; p -= off * 0.92; /* near: for what is small, or the strokes would tear it apart */ // painted: what follows is asked at the middle of the stroke
+    vec4 brush = texture(uBrush, p / 512.0); vec2 raw = p, near = p; // the brush only paints last year's grass
     vec2 sun = vec2(-0.75, -0.80); float edge = coast(p.x), sea = p.y - edge - 9.0 * (noise(vec2(p.x / 24.0, 3.0)) - 0.5);
-    float h = hill(p), rise = h - hill(p + sun * 36.0), lit = 0.5 + rise * 2.5 + 0.10 * (noise(p / vec2(70.0, 26.0) + 20.0) - 0.5);
+    float h = high(p); vec2 fall = -vec2(high(p + vec2(8.0, 0.0)) - h, high(p + vec2(0.0, 8.0)) - h) / 8.0; float steep = max(length(fall), 0.0012), under = (ceil(h) - h) / steep, above = fract(h) / steep, faces = smoothstep(-0.35, 0.55, dot(fall / steep, vec2(0.45, 0.89))); // the snow lies in steps. under, above: px from the edge of the next one up, and from our own; faces: whether that edge is turned to us and from the sun
+    float lit = 0.5 + 0.10 * (noise(p / vec2(70.0, 26.0) + 20.0) - 0.5);
     float hole = trod(near), wall = hole - trod(near + sun * 9.0); lit += -0.85 * wall - 0.16 * hole; // the side towards the sun lies in the shade, the one across from it catches the light
-    vec3 c = mix(vec3(0.625, 0.680, 0.925), vec3(0.775, 0.825, 0.975), smoothstep(0.16, 0.36, lit)); c = mix(c, vec3(0.905, 0.930, 0.995), smoothstep(0.34, 0.54, lit)); c = mix(c, vec3(1.0, 0.980, 0.930), smoothstep(0.62, 0.80, lit)); c = mix(c, vec3(0.925, 0.905, 0.985), 0.35 * smoothstep(0.5, 0.75, noise(p / 330.0 + 70.0))); c *= 0.965 + 0.07 * brush.z;
+    float firm = faces * smoothstep(0.0015, 0.0065, steep), rise = mix(0.55, 1.0, smoothstep(0.0, 13.0, under)), brim = 0.55 * exp(-above / 7.0), level = mix(h, floor(h) + smoothstep(0.0, 28.0, above), 0.65); // firm: on a gentle slope an edge melts away. The shade swells across the edge, not at it: brim is what lies on the upper side
+    float ledge = firm * (rise * (0.66 * exp(-under / 36.0) + 0.38 * exp(-under / 120.0)) + brim), shade = clamp(smoothstep(0.46, 0.10, lit) + ledge + 0.03, 0.0, 1.0); // densest just below an edge, thinner down the slope
+    vec3 c = mix(vec3(0.80, 0.895, 0.965), vec3(0.985, 0.994, 1.0), smoothstep(1.4, 4.4, level)); c = mix(c, vec3(0.62, 0.82, 0.93), 0.72 * firm * (rise * exp(-under / 46.0) + brim)); c = mix(c, vec3(1.0), 0.9 * firm * smoothstep(3.0, 18.0, above) * smoothstep(80.0, 20.0, above)); // low ground is bluer, high ground whiter, and light lies along the brow of each edge
+    c = mix(c, vec3(0.44, 0.72, 0.88), 0.85 * dots(p, 3.4, shade * 0.80)); c = mix(c, vec3(0.24, 0.57, 0.78), 0.80 * dots(p + 90.0, 4.3, shade * shade * 0.75));
     float bare = smoothstep(0.66, 0.80, hole + 0.16 * (brush.z - 0.5)); c = mix(c, mix(mix(vec3(0.17, 0.17, 0.17), vec3(0.36, 0.34, 0.22), brush.z), vec3(0.70, 0.57, 0.32), step(0.80, brush.z)) * (1.0 - 0.45 * clamp(wall * 3.0, 0.0, 1.0)), bare); // down to last year's grass
     float spark = step(0.9975, hash(floor(raw / 2.6))) * smoothstep(0.42, 0.7, lit) * (1.0 - bare); c += spark * (0.18 + 0.5 * pow(0.5 + 0.5 * sin(uTime * 2.0 + hash(floor(raw / 2.6) + 5.0) * 40.0), 6.0));
 
@@ -44,11 +48,12 @@
         float crumbs = noise(p / vec2(46.0, 27.0) + vec2(uTime * 0.03, 0.0)) * 0.7 + noise(p / 14.0) * 0.3 - 0.18 * smoothstep(0.0, 420.0, o); c = mix(c, vec3(0.30, 0.60, 0.76), smoothstep(0.555, 0.60, crumbs)); c = mix(c, mix(vec3(0.66, 0.80, 0.93), vec3(0.97, 0.98, 0.98), smoothstep(0.30, 0.75, noise(p / vec2(30.0, 11.0) + 3.0) * 0.6 + crumbs * 0.5)), smoothstep(0.605, 0.625, crumbs)); c = mix(c, vec3(0.92, 0.98, 1.0), 0.85 * smoothstep(13.0 + 7.0 * sin(uTime * 0.9 + p.x / 50.0), 2.0, o)); c *= 1.0 - 0.3 * smoothstep(40.0, 0.0, o - 8.0); } }
     else c = mix(c, vec3(1.0, 0.99, 0.97), 0.7 * smoothstep(-16.0, -3.0, sea));
     vec3 lamp = vec3(0.0); for (int i = 0; i < ${LAMPS}; i++) { vec4 m = uLamps[i]; if (m.z > 0.0) { float k = max(0.0, 1.0 - length((p - m.xy) * vec2(1.0, 1.35)) / m.z); lamp += m.w * k * k; } } c *= mix(vec3(1.0), vec3(1.08, 0.90, 0.68), min(1.0, lamp.x)); color = vec4(c, 1.0);`, '', `
+      float dots(vec2 p, float size, float many) { p = mat2(0.88, 0.47, -0.47, 0.88) * p / size; vec2 i = floor(p), f = fract(p) - 0.5 - 0.36 * (vec2(hash(i), hash(i + 19.0)) - 0.5); float r = 0.24 + 0.24 * hash(i + 37.0); return step(hash(i + 71.0), many) * smoothstep(r + 0.12, r - 0.12, length(f)); } // many: how many of the cells have one, 0..1
       float coast(float x) { return 1500.0 + 70.0 * sin(x / 330.0) + 34.0 * sin(x / 127.0 + 1.0); } // as in huddle.js
-      float hill(vec2 p) { p.y *= 1.45; float a = noise(p / 470.0) * 0.60 + noise(p / 205.0 + 5.0) * 0.27 + noise(p / 78.0 + 11.0) * 0.07; vec2 w = mat2(0.80, 0.60, -0.60, 0.80) * p + 70.0 * vec2(noise(p / 150.0 + 3.0), noise(p / 150.0 + 33.0)); float crest = 1.0 - abs(noise(w / vec2(720.0, 250.0) + 60.0) * 2.0 - 1.0); return a + 0.20 * smoothstep(0.80, 1.0, crest); } // hills, and here and there a crest of drifted snow
+      float high(vec2 p) { p.y *= 1.35; return 6.0 * (noise(p / 560.0 + 2.0) * 0.68 + noise(p / 230.0 + 5.0) * 0.26 + noise(p / 64.0 + 11.0) * 0.06); } // how high the ground lies, 0 to 6 steps
       ${TRACKS.TROD}`, { uBrush: BRUSH, uTrod: TRACKS.source });
   const hour = screen(`
-    vec3 c = mix(vec3(1.0, 0.992, 0.97), vec3(1.0, 0.83, 0.80), uMood.x * (1.0 - 0.5 * vAt.y)); c = mix(c, vec3(0.70, 0.77, 0.90), uMood.y * 0.85); c = mix(c, vec3(0.27, 0.36, 0.66), uMood.z); vec3 k = vec3(0.0);
+    vec3 c = mix(vec3(0.985, 0.995, 1.0), vec3(0.96, 0.84, 0.92), uMood.x * (1.0 - 0.5 * vAt.y)); c = mix(c, vec3(0.70, 0.77, 0.90), uMood.y * 0.85); c = mix(c, vec3(0.27, 0.36, 0.66), uMood.z); vec3 k = vec3(0.0);
     for (int i = 0; i < ${LAMPS}; i++) { vec4 m = uLamps[i]; if (m.z > 0.0) { float d = max(0.0, 1.0 - length((p - m.xy) * vec2(1.0, 1.3)) / m.z); k += m.w * d * d * (3.0 - 2.0 * d); } }
     vec2 v = vAt - vec2(0.46, 0.45); c *= 1.0 - (0.30 + 0.5 * uMood.z) * dot(v, v); color = vec4(mix(c, vec3(1.0, 0.95, 0.86), min(1.0, k.x) * max(uMood.z, 0.6 * uMood.y)), 1.0);`, 'multiply');
   const storm = screen(`
@@ -62,12 +67,12 @@
     color = vec4(c * uMood.z, 0.0);`, 'add');
 
   // ---- pictures: what stands on the snow is painted in winter.js
-  const casts = new Map(), cast = (q) => { if (!casts.has(q)) casts.set(q, tex(Looks.outline(q.cv, q.w, q.h, '#7383cf', 1.6))); return casts.get(q); }; // the shape of a thing, laid on the snow
+  const casts = new Map(), cast = (q) => { if (!casts.has(q)) casts.set(q, tex(Looks.outline(q.cv, q.w, q.h, '#5a9ccc', 1.6))); return casts.get(q); }; // the shape of a thing, laid on the snow
   const from = (q) => ({ t: tex(q.cv), cv: q.cv, w: q.w, h: q.h, foot: q.foot }), many = (n, make) => Array.from({ length: n }, (_, i) => from(make(i)));
   const PINE = many(4, (n) => Winter.pine(n)), BARE = many(4, (n) => Winter.pine(n, true)), STONE = many(4, Winter.rock), DRIFT = many(3, Winter.drift), SPIRE = many(3, Winter.spire), TUFT = many(3, (n) => Winter.tuft(n)), EATEN = from(Winter.tuft(2, true)), PILLAR = many(3, Winter.pillar), TENT = many(2, Winter.tent), EGG = many(4, Winter.egg), WALL = many(2, Winter.wall), [CAVE, SLED, FLAG, LANTERN, SNOWMAN, FLOE, NEST, GATE, REED] = ['cave', 'sled', 'flag', 'lantern', 'snowman', 'floe', 'nest', 'gate', 'reed'].map((k) => from(Winter[k]()));
   const KIND = new Map([...PINE.map((q) => [q, 'pine']), ...[...TUFT, REED].map((q) => [q, 'plant'])]); // what gives way when it is touched
   const HALO = pic(128, 128, (c) => glow(c, 64, 64, 64, 64, '255,255,255', 0.9)), SHADE = pic(120, 60, (c) => glow(c, 60, 30, 60, 30, '46,78,150', 0.62)), PUFF = pic(48, 48, (c) => glow(c, 24, 24, 24, 24, '255,255,255', 1)), DOT = pic(14, 14, (c) => oval(c, 7, 7, 5, 5, '#fff')), SHARD = pic(18, 18, (c) => { shape(c, 'M3 9 9 1 16 7 11 17Z', '#7fbfe6'); shape(c, 'M3 9 9 1 10 10Z', '#eefaff'); }), DROP = pic(10, 14, (c) => shape(c, 'M5 0Q10 8 5 13 0 8 5 0Z', '#8fc8ea')), ZED = pic(30, 30, (c) => { c.font = '800 22px "Baloo 2", system-ui, sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText('z', 15, 21); c.fillStyle = '#26324f'; c.fillText('z', 15, 21); }), HEART = pic(26, 26, (c) => shape(c, 'M13 23Q1 13 4 7 9 1 13 8 17 1 22 7 25 13 13 23Z', '#e2503f', '#fff', 2));
-  const STEP = pic(20, 16, (c) => { glow(c, 10, 8, 9, 7, '104,120,204', 0.7); c.strokeStyle = 'rgba(84,98,186,.6)'; c.lineWidth = 2.4; c.stroke(new Path2D('M5 8H15M6 5 15 3M6 11 15 13')); });
+  const STEP = pic(20, 16, (c) => { glow(c, 10, 8, 9, 7, '84,152,204', 0.7); c.strokeStyle = 'rgba(52,122,180,.6)'; c.lineWidth = 2.4; c.stroke(new Path2D('M5 8H15M6 5 15 3M6 11 15 13')); });
 
   // ---- what stands on the snow: from its place alone, so that it is there again when you come back
   const CELL = [330, 290], wood = noise(random(8)), PLACES = [HOME, ...Object.entries(AT).filter(([k]) => k !== 'floe').map(([, o]) => o)];
@@ -90,7 +95,7 @@
       this.begin(); app.stage.addChild(this.sky, this.flats, this.tracks, this.things, this.over, hour, this.shine, this.air, storm, aurora, this.top); this.resize(); send();
     }
     ring(x, y) { this.rings.push([x + cam.x, y + cam.y, 0]); }
-    resize() { super.resize(); bed.resize(this.w, this.h, [0.75, 0.5, 0.35][this.coarse]); this.sky.setSize(this.w, this.h); }
+    resize() { super.resize(); bed.resize(this.w, this.h, [1, 0.6, 0.4][this.coarse]); this.sky.setSize(this.w, this.h); }
     pan(dt, x, y, on) {
       const q = this.quest; this.steer(dt, x, y, on && !q.still, 700, 580);
       if (q.still) { const e = ease(1.8, dt); cam.x += (HOME.x - this.w / 2 - cam.x) * e; cam.y += (HOME.y + 10 - this.h / 2 - cam.y) * e; return false; }
@@ -101,7 +106,7 @@
       for (const [key, list] of this.made) if (!want.has(key)) { for (const [, o] of list) { o.dark?.destroy(); o.destroy(); } this.made.delete(key); }
       for (const key of want) if (!this.made.has(key)) this.made.set(key, plan(...key.split(',').map(Number)).map((s) => { const o = this.stand(s.q, s.s, s); o.scale.x = o.sx *= s.flip; return [s, o]; }));
     }
-    stand(q, k, at, { z = 0, dark = ![...DRIFT, ...TUFT, FLOE].includes(q) } = {}) { const o = put(q, k); Object.assign(o, { q, size: k, kind: KIND.get(q), lean: 0, swing: 0, spent: 0 }); o.position.set(at.x, at.y); o.zIndex = at.y + z; this.things.addChild(o); if (dark) { o.dark = new P.Sprite({ texture: cast(q), anchor: { x: 0.5, y: q.foot / q.h }, alpha: 0.62 }); o.dark.setSize(q.w * k, q.h * k); o.dark.scale.y *= -0.62; o.dark.skew.x = 1; o.dark.position.set(at.x, at.y - 3); this.flats.addChild(o.dark); } return o; } // its shadow falls to the right
+    stand(q, k, at, { z = 0, dark = ![...DRIFT, ...TUFT, FLOE].includes(q) } = {}) { const o = put(q, k); Object.assign(o, { q, size: k, kind: KIND.get(q), lean: 0, swing: 0, spent: 0 }); o.position.set(at.x, at.y); o.zIndex = DRIFT.includes(q) ? -1e6 : at.y + z; /* a drift lies on the ground: nobody goes behind it */ this.things.addChild(o); if (dark) { o.dark = new P.Sprite({ texture: cast(q), anchor: { x: 0.5, y: q.foot / q.h }, alpha: 0.62 }); o.dark.setSize(q.w * k, q.h * k); o.dark.scale.y *= -0.62; o.dark.skew.x = 1; o.dark.position.set(at.x, at.y - 3); this.flats.addChild(o.dark); } return o; } // its shadow falls to the right
     halo(x, y, size, color, a) { const o = this.halos[this.used] ||= this.shine.addChild(mid(HALO, 1, { blendMode: 'add' })); this.used++; o.visible = true; o.position.set(x, y); o.setSize(size); o.tint = color; o.alpha = a; }
     lamp(x, y, reach, k) { this.lamps.push([x, y, reach, k]); }
     speck(texture, x, y, size, vx, vy, life, { alpha = 1, grow = 0, spin = 0, tint = 0xffffff, fall = 0 } = {}) { this.specks.push({ o: this.over.addChild(mid(texture, size, { tint, alpha: 0 })), x, y, vx, vy, life, u: 0, alpha, grow, spin, fall }); }
@@ -144,7 +149,7 @@
       for (let i = this.used; i < this.halos.length; i++) this.halos[i].visible = false;
 
       const x = cam.x + w / 2, y = cam.y + h / 2, dusk = q.phase === 'free' ? 0 : q.found.length / 7; this.dusk = (this.dusk ?? dusk) + (dusk - (this.dusk ?? dusk)) * ease(0.6, dt); U.uTime = t; U.uView.set([cam.x, cam.y, w, h]); U.uMood.set([this.dusk * 0.85, q.wind, q.dark, q.has('slope') ? 1 : 0]); U.uIce.set([pet.x, pet.y, q.crack, 0]); U.uLamps.fill(0); this.lamps.sort((a, b) => hypot(a[0] - x, a[1] - y) - a[2] - hypot(b[0] - x, b[1] - y) + b[2]).slice(0, LAMPS).forEach((l, i) => U.uLamps.set(l, i * 4)); shared.update();
-      storm.visible = q.wind > 0; aurora.visible = q.dark > 0; const calm = 1 - q.wind, many = 0.35 + 0.35 * this.dusk + q.wind; this.flakes.forEach((o, i) => { const k = o.k, W = w + 80, H = h + 80, s = k[2]; k[3] += (16 + 900 * q.wind) * s * dt; k[4] += (44 + 210 * q.wind) * s * dt; o.position.set(mod(k[0] * W + k[3] + calm * 16 * sin(t * 0.7 + i) - cam.x * s, W) - 40, mod(k[1] * H + k[4] - cam.y * s, H) - 40); o.visible = i / 150 < many * (1 - 0.6 * q.dark); });
+      storm.visible = q.wind > 0; aurora.visible = q.dark > 0; const calm = 1 - q.wind, many = 0.35 + 0.35 * this.dusk + q.wind; this.flakes.forEach((o, i) => { const k = o.k, W = w + 80, H = h + 80, s = k[2]; k[3] += (16 + 900 * q.wind) * s * dt; k[4] += (44 + 210 * q.wind) * s * dt; o.position.set(mod(k[0] * W + k[3] + calm * 16 * sin(t * 0.7 + i) - cam.x * s, W) - 40, mod(k[1] * H + k[4] - cam.y * s, H) - 40); o.visible = i / 150 < many * (1 - 0.6 * q.dark); o.tint = q.wind + q.dark > 0.3 ? 0xffffff : 0x86c0e0; }); // blue on the white of the day
       for (const o of [this.flats, this.tracks, this.things, this.over, this.shine, this.top]) o.position.set(-cam.x, -cam.y); app.renderer.render({ container: ground, target: bed, clear: true }); this.show();
     }
     touch(t, dt, pet) { // trees and plants give way to whoever brushes past them and to the pointer, and swing back

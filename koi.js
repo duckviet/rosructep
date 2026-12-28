@@ -14,7 +14,7 @@
   };
   // the same fish in watercolour, for look.wash: a pale ground, the pigment that gathers at its edge, and pools of paint: lit ones for the back, cool ones for the flanks
   const WASH = {
-    black: { skin: '#3d4a66', rim: '#1b2438', fin: '#536487', ray: '#8fa3c0', lit: ['#6f83a6', '#8f97b8', '#52638a'], cool: ['#232d47', '#33305a', '#1f2a40'], ring: '#f0dfae', line: '#e2d3a2', pink: '#a8626a' },
+    black: { skin: '#232c42', rim: '#0f1626', fin: '#34415f', ray: '#8fa3c0', lit: ['#42527a', '#565f86', '#2f3c5c'], cool: ['#141b2e', '#211e3c', '#111828'], ring: '#f0dfae', line: '#e2d3a2', pink: '#a8626a' },
     gold: { skin: '#eec266', rim: '#9c5f3c', fin: '#f5d58c', ray: '#c98a4a', lit: ['#fbe7ab', '#fff5d6', '#f3b45e'], cool: ['#d58a4c', '#b9738a', '#cf7f5a'], ring: '#fff3c4', line: '#6b3a24', pink: '#ee8f62' },
     red: { skin: '#dc5a3e', rim: '#93303a', fin: '#ea8064', ray: '#b8433f', lit: ['#f2936c', '#f9bd99', '#e76a45'], cool: ['#c03a34', '#a03456', '#b53a3c'], line: '#5a1a22', pink: '#f7a88c' },
     kohaku: { skin: '#f1e9de', rim: '#8f86a8', fin: '#f3ddd0', ray: '#cf9f98', lit: ['#fffaf0', '#fdeee0', '#fff6ea'], cool: ['#c6c7de', '#d9c3cc', '#b4c0dc'], line: '#2a2f45', pink: '#f2a08e', red: '#dd5a3f' },
@@ -137,7 +137,7 @@
       fill(paint(head, spot([0.08, 0.92, 0.2], 0.62, 0.62)), K.red);
       if (W) for (const [i, [s, a, l, w, seed]] of RED.entries()) { ctx.globalAlpha = 0.5; fill(blotch(k, s - 0.02, a - 0.3, l * 0.55, w * 0.5, seed + 2), i % 2 ? '#f0906a' : '#b8383f'); } ctx.globalAlpha = 1; // the red has dried in two tones
     }
-    if (look.gold) { const rows = Math.round(13 * look.gold); fill(scales(k, rows, true), W ? '#eab954' : '#e6ae35'); line(scales(k, rows), '#fbe08a', W ? 0.8 : 1.2); } // golden scales, from the shoulders on: how much of the back they cover, 0..1
+    if (look.gold) { const rows = Math.round(13 * look.gold); fill(scales(k, rows, true), W ? '#f7bd3a' : '#e6ae35'); line(scales(k, rows), '#fbe08a', W ? 0.8 : 1.2); } // golden scales, from the shoulders on: how much of the back they cover, 0..1
     if (W) { ctx.globalAlpha = 0.28; line(scales(k), K.rim, 0.8); ctx.globalAlpha = 1; }
     if (K.scale) { ctx.globalAlpha = 0.75; line(scales(k), K.scale, 1); ctx.globalAlpha = 1; }
     ctx.restore();
@@ -158,7 +158,7 @@
 
     if (W) { ctx.globalCompositeOperation = 'source-atop'; ctx.drawImage(W, flat(k.o)[0] - 110, flat(k.o)[1] - 110, 220, 220); } // the grain of the paper
     ctx.globalCompositeOperation = 'destination-over';
-    if (look.edge !== false) { for (const P of edge) line(P, W ? '#f1efe6' : COL.paper, W ? 5 : 9); for (const s of [1, -1]) line(whisker(s), COL.paper, W ? 3 : 6); }
+    if (look.edge !== false) { for (const P of edge) line(P, COL.paper, W ? 8 : 9); for (const s of [1, -1]) line(whisker(s), COL.paper, W ? 3 : 6); }
     // rings on the water, then the shadow on the floor of the pond
     const [ox, oy] = flat([k.o[0], 0, k.o[2]]);
     const oval = (x, y, r) => { const P = new Path2D(); P.ellipse(x, y, r, r * SE, 0, 0, TAU); return P; };

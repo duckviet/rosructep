@@ -143,7 +143,7 @@
         this.night = nightLayer(); this.glowing = Array.from({ length: 46 }, () => new P.Sprite({ texture: GLOW, anchor: 0.5, blendMode: 'add' }));
         this.recall(this.quest);
       }
-      app.stage.addChild(floorLayer, this.stand, shadeLayer, lightLayer, air); if (this.quest) app.stage.addChild(this.night, ...this.glowing, ...(this.door ? [this.door] : [])); this.resize();
+      app.stage.addChild(floorLayer, ...(turf.flecks ? [screen(turf.flecks)] : []), this.stand, shadeLayer, lightLayer, air); if (this.quest) app.stage.addChild(this.night, ...this.glowing, ...(this.door ? [this.door] : [])); this.resize();
     }
     fish(near) { // near the surface 1, near the bed 0: the deeper, the more it takes the colour of the water, and the closer its shadow
       const o = new P.Container(), one = () => new P.Sprite({ texture: tex(land.frames()[0]), anchor: { x: 0.5, y: 66 / 150 }, width: 210, height: 150 }), mix = (a, b) => Math.round(a + (b - a) * near); o.dark = one(); o.dark.tint = 0x052a30; o.dark.alpha = 0.34; o.fall = 10 + 34 * near; o.skin = one(); o.skin.tint = (mix(205, 255) << 16) | (mix(190, 235) << 8) | mix(180, 220); o.skin.alpha = mix(66, 90) / 100; o.addChild(o.dark, o.skin);

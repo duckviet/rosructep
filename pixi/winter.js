@@ -10,7 +10,7 @@ if (new URLSearchParams(location.search).get('pet') === 'penguin') (function (g)
   const cloud = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 9, y * 2.1 + 4) * 0.29 + noise(x * 4.3 + 3, y * 4.3 + 7) * 0.16;
 
   // ---- colours by light, 0..1; the three of the snow are those of the ground
-  const SHADE = [150, 164, 228], PALE = [216, 226, 249], SUNNY = [255, 247, 227];
+  const SHADE = [150, 200, 232], PALE = [222, 239, 250], SUNNY = [252, 254, 255];
   const snow = (l) => (l < 0.5 ? mix(SHADE, PALE, smooth(0.05, 0.5, l)) : mix(PALE, SUNNY, smooth(0.5, 0.92, l)));
   const ramp = (list) => (l) => { const v = clamp(l) * (list.length - 1), i = min(list.length - 2, floor(v)); return mix(list[i], list[i + 1], v - i); };
   const STONE = ramp([[45, 55, 88], [78, 90, 124], [116, 127, 156], [160, 165, 184], [213, 207, 206]]), ICE = ramp([[28, 82, 146], [58, 128, 192], [106, 176, 222], [168, 217, 240], [238, 250, 255]]);

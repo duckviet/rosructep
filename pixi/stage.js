@@ -31,7 +31,7 @@ const Stage = (() => {
     try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias, preference: 'webgl', autoStart: false, background }); if (app.renderer.type !== P.RendererType.WEBGL) throw 0; } catch { location.replace('../plain.html' + location.search); return new Promise(() => {}); } // no WebGL: the canvas version, and this scene never goes on
     app.canvas.id = 'stage'; $('scene').append(app.canvas);
     if (me.look) { // painted as ever on a page of its own, then drawn over
-      page = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: sharp(), antialias }); own.shared = new P.UniformGroup({ uView: vec4(), uTime: f32(), uNight: f32() });
+      page = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: sharp(), antialias }); own.shared = new P.UniformGroup({ uView: vec4(), uTime: f32() });
       pass = area({ ...Looks.passes[me.look], shared: own.shared, textures: { uPage: page.source } });
     }
     if (!art) return { app }; const sheet = new Image();
@@ -65,7 +65,7 @@ const Stage = (() => {
     }
     // ---- the end of every frame
     show() {
-      if (!pass) app.render(); else { const u = own.shared.uniforms; u.uView.set([cam.x, cam.y, this.w, this.h]); u.uNight = this.dark; own.shared.update(); app.renderer.render({ container: app.stage, target: page, clear: true }); app.renderer.render({ container: pass }); }
+      if (!pass) app.render(); else { const u = own.shared.uniforms; u.uView.set([cam.x, cam.y, this.w, this.h]); own.shared.update(); app.renderer.render({ container: app.stage, target: page, clear: true }); app.renderer.render({ container: pass }); }
       this.watch();
     }
     get ready() { return this.t >= 4; } // may be seen

@@ -167,7 +167,7 @@ const landsCode = function () {
       wet: `uniform vec4 uCoves[3]; uniform vec4 uIsles[8]; float mid_(float x) { return ${f1(MID)} + 120.0 * sin(x / 1100.0) + 60.0 * sin(x / 470.0 + 2.0); } float half_(float x) { return ${f1(HALF)} + 60.0 * sin(x / 900.0 + 3.6) + 30.0 * sin(x / 370.0 + 1.0); }
         vec2 wet(vec2 p) { float x = p.x, m = mid_(x), h = half_(x), up = h, down = h; for (int i = 0; i < 3; i++) { vec4 c = uCoves[i]; float u = (x - c.x) / c.y; u = max(0.0, 1.0 - u * u); u *= u; up += u * c.z; down += u * c.w; }
           float far = p.y - (m - up + 9.0 * sin(x / 130.0) + 5.0 * sin(x / 47.0 + 1.0)), d = min(far, m + down + 8.0 * sin(x / 150.0 + 2.0) + 4.0 * sin(x / 41.0) - p.y);
-          for (int i = 0; i < 8; i++) { vec4 e = uIsles[i]; if (e.w <= 0.0 || abs(x - e.x) > e.z * 1.5) continue; vec2 q = vec2((x - e.x) / e.z, (p.y - m - e.y) / e.w); float a = atan(q.y, q.x + 1e-5); d = min(d, (length(q) / (1.0 + 0.07 * sin(3.0 * a + mod(e.x, 6.2831853)) + 0.04 * sin(5.0 * a)) - 1.0) * e.w); }
+          for (int i = 0; i < 8; i++) { vec4 e = uIsles[i]; if (e.w <= 0.0 || abs(x - e.x) > e.z + 320.0) continue; vec2 q = vec2((x - e.x) / e.z, (p.y - m - e.y) / e.w); float a = atan(q.y, q.x + 1e-5), l = length(q), o = l / (1.0 + 0.07 * sin(3.0 * a + mod(e.x, 6.2831853)) + 0.04 * sin(5.0 * a)) - 1.0; d = min(d, o * (o > 0.0 ? l / length(q / e.zw) : e.w)); } // outside, in true pixels: the depth of the water goes by it
           return vec2(d, far); }` }; // as inside() and top(): how far from a shore, how far below the upper bank
   }
 
