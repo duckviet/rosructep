@@ -1,5 +1,5 @@
 // node test.js
-const assert = require('node:assert'), { wrap } = require('./sticker.js')(0), PETS = [require('./shiba.js'), require('./koi.js'), require('./sheep.js'), require('./bird.js'), require('./octopus.js')], Follow = require('./follow.js');
+const assert = require('node:assert'), { wrap } = require('./sticker.js')(0), PETS = [require('./shiba.js'), require('./koi.js'), require('./sheep.js'), require('./bird.js'), require('./octopus.js'), require('./penguin.js'), require('./fennec.js')], Follow = require('./follow.js');
 for (const S of PETS) {
   const keys = Object.keys(S.REST).sort();
   for (const [name, c] of Object.entries(S.clips)) {

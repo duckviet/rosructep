@@ -3,61 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shiba cursor</title>
-<meta name="description" content="A little Shiba, koi or sheep that chases your mouse pointer, and every one of its animations frame by frame.">
-<link rel="icon" id="icon" href="shiba.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<title>Pet Cursor</title>
+<meta name="description" content="Pick one of seven animals. It chases your cursor through a world of its own.">
+<link rel="icon" href="shiba.svg" type="image/svg+xml">
+<link rel="stylesheet" href="home.css">
+<script src="pets.js"></script>
 </head>
 <body>
-<div id="scene" aria-hidden="true"><canvas id="bed"></canvas><div id="water"></div><canvas id="land"></canvas><div id="world"></div><canvas id="back"></canvas></div>
 <header>
-  <h1><img id="logo" src="shiba.svg" alt="" width="40" height="40"><span id="name">Shiba cursor</span></h1>
-  <nav aria-label="Views"><a href="#play" draggable="false">Play</a><a href="#sheet" draggable="false">Sprite sheet</a></nav>
-  <div id="pets" role="group" aria-label="Choose an animal"><a href="?pet=shiba" title="Shiba" draggable="false"><img src="shiba.svg" alt="Shiba"></a><a href="?pet=koi" title="Koi" draggable="false"><img src="koi.svg" alt="Koi"></a><a href="?pet=sheep" title="Sheep" draggable="false"><img src="sheep.svg" alt="Sheep"></a></div>
+  <p id="brand">Pet Cursor</p>
+  <h1>Pick a pet. It chases your cursor.</h1>
+  <p>Seven animals, each with its own world and a small quest to finish.</p>
 </header>
 
-<main id="play" aria-label="Play">
-  <p id="hint" hidden>Move towards an edge to explore</p>
-  <div id="moves" role="group" aria-label="Things it does"></div>
+<main>
+  <nav id="deck" aria-label="The animals"></nav>
+
+  <section aria-labelledby="try">
+    <h2 id="try">Play with <span id="who"></span></h2>
+    <div id="yard"><a id="go" class="play">Play</a></div>
+    <div id="moves" role="group" aria-label="What it answers to"></div>
+    <div id="pets" role="group" aria-label="Call another animal"></div>
+  </section>
 </main>
 
-<main id="sheet" aria-label="Sprite sheet" hidden>
-  <div id="player">
-    <canvas id="view" role="img" aria-label="The selected animation"></canvas>
-    <div id="panel">
-      <div id="clips" class="row" role="group" aria-label="Animation"></div>
-      <div class="row">
-        <button id="prev" class="round" aria-label="Previous frame">‹</button>
-        <button id="run" class="round" aria-label="Pause"></button>
-        <button id="next" class="round" aria-label="Next frame">›</button>
-        <span id="frame"></span>
-      </div>
-      <input id="scrub" type="range" min="0" max="31" value="0" aria-label="Frame">
-      <div class="aim">
-        <div id="dirs" role="group" aria-label="Direction"></div>
-        <div>
-          <div id="speeds" class="row" role="group" aria-label="Speed"></div>
-          <button id="bones" aria-pressed="false">Show bones</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div id="rows"></div>
-</main>
+<footer><p>Nothing to install. Your progress stays in this browser. A mouse works best, and a finger will do.</p></footer>
 
-<canvas id="pet" aria-hidden="true"></canvas>
-<canvas id="over" aria-hidden="true"></canvas>
-<div id="ball" aria-hidden="true" hidden></div>
+<div id="loose" aria-hidden="true"></div>
+<noscript>Pet Cursor needs JavaScript to draw the animals.</noscript>
 <script src="sticker.js"></script>
 <script src="shiba.js"></script>
 <script src="koi.js"></script>
 <script src="sheep.js"></script>
+<script src="bird.js"></script>
+<script src="octopus.js"></script>
+<script src="penguin.js"></script>
+<script src="fennec.js"></script>
 <script src="follow.js"></script>
-<script src="trees.js"></script>
-<script src="scene.js"></script>
-<script src="main.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

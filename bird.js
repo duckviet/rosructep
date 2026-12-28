@@ -115,7 +115,7 @@
   };
 
   const api = {
-    name: 'Swallow', clips, REST, solve, draw, drawBones, SE, steer, lean: (f, p) => ({ ...p, roll: p.roll + 0.55 * (f.curve || 0) }),
+    name: 'Swallow', clips, REST, solve, draw, drawBones, SE, steer, lean: (f, p) => ({ ...p, roll: p.roll + 0.55 * (f.curve || 0), cloud: f.nested ? 0 : p.cloud }),
     reach: 52, scale: 0.72, at: { cursor: 0.52, view: 0.48, tile: 0.54 }, deep: 40 * CE,
     disc: ['#cf5630', '#7fa6cf', '#b5d3ea'],
     on: { click: 'snap', right: 'gust', hold: 'climb', double: 'chirp', scroll: 'roll', soft: 'happy', hard: 'dizzy' },

@@ -1,7 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const PETS = { shiba: Shiba, koi: Koi, sheep: Sheep, ...(window.Swallow && { swallow: Swallow }), ...(window.Octopus && { octopus: Octopus }) }, wanted = new URLSearchParams(location.search).get('pet');
-const petName = Object.hasOwn(PETS, wanted) ? wanted : 'shiba', Pet = PETS[petName];
+const Pet = window[PETS[petName].name]; // both from pets.js
 const { wrap } = sticker(0), { clips } = Pet, FRAMES = 32, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const press = (group, on) => { for (const b of group.children) b.setAttribute('aria-pressed', b === on); };
@@ -137,7 +136,6 @@ function drawView(dt) {
 }
 
 // ---------------------------------------------------------------- views
-document.documentElement.classList.add(petName);
 document.title = $('name').textContent = `${Pet.name} cursor`;
 $('icon').href = $('logo').src = $('pets').querySelector(`[href*="pet=${petName}"] img`).src;
 function route() {
