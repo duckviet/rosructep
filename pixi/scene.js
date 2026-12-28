@@ -20,7 +20,7 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
   const pic = (w, h, paint, into) => tex(sprite(w, h, paint).cv, into);
 
   const app = new P.Application(), sharp = () => min(devicePixelRatio || 1, 2);
-  try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias: true, preference: 'webgl', autoStart: false, background: '#2c4b20' }); } catch { location.replace('../index.html' + location.search); return; } // no WebGL: the canvas version
+  try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias: wanted !== 'sheep', /* a quarter of a million thin blades cost three times as much with it; they soften their own edges */ preference: 'webgl', autoStart: false, background: '#2c4b20' }); } catch { location.replace('../index.html' + location.search); return; } // no WebGL: the canvas version
   app.canvas.id = 'stage'; document.getElementById('scene').append(app.canvas);
 
   const land = Lands[kind](), PAL = land.pal, vec = (a) => `vec3(${a.map((v) => v.toFixed(3))})`, num = (v) => v.toFixed(3);
@@ -38,13 +38,21 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
     float shore(vec4 m, vec2 p) { vec2 q = (p - m.xy) / vec2(270.0, 122.0); float a = atan(q.y, q.x + 1e-5); return length(q) / (1.0 + 0.11 * sin(3.0 * a + m.z) + 0.06 * sin(5.0 * a + 2.0)); }
     float wet(vec2 p) { return (0.985 - min(shore(uPonds[0], p), min(shore(uPonds[1], p), shore(uPonds[2], p)))) * 122.0; }
     ${land.grow}`;
+  // Clouds pass over the meadow of the sheep: every blade takes the light that falls on its root, so the edge of a shadow is made of blades.
+  // Light, wind, height and where grass grows are the same for all blades of a spot, so they are worked out once a frame in a small picture, `lay`: r light, g gust, b height, a grows. It reaches PAD beyond the view
+  const leafy = kind === 'Sheep', PAD = 80, LAY = `uniform sampler2D uLay; vec4 lay(vec2 p) { return textureLod(uLay, (p - uView.xy + ${PAD}.0) / (uView.zw + ${2 * PAD}.0), 0.0); }
+    uniform sampler2D uCast; vec4 thrown(vec2 p) { return textureLod(uCast, (p - uView.xy + ${PAD}.0) / (uView.zw + ${2 * PAD}.0), 0.0); }`; // uCast: r shadows of what stands here, g and b grass trodden down to the right and to the left
+  const LIGHT = `float light(vec2 p) { // clouds: a few wide shadows that all drift one way, whole inside, a little frayed at the rim
+      vec2 q = p - vec2(uTime * 26.0, uTime * 6.0); q += (vec2(noise(q / 420.0), noise(q / 420.0 + 9.1)) - 0.5) * 170.0;
+      float n = noise(q / vec2(640.0, 350.0) + 7.3) * 0.74 + noise(q / vec2(300.0, 170.0) + 3.1) * 0.2 + noise(q / vec2(130.0, 80.0)) * 0.06; return smoothstep(0.38, 0.6, n); }`;
   const HEAD = '#version 300 es\nprecision highp float;\n', PLACE = 'uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix; vec4 place(vec2 p) { return vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(p, 1.0)).xy, 0.0, 1.0); }';
   const shared = new P.UniformGroup({ uView: { value: new Float32Array(4), type: 'vec4<f32>' }, uHero: { value: new Float32Array(4), type: 'vec4<f32>' }, uPonds: { value: new Float32Array(12), type: 'vec4<f32>', size: 3 }, uRings: { value: new Float32Array(32), type: 'vec4<f32>', size: 8 }, uTime: { value: 0, type: 'f32' }, uNight: { value: 0, type: 'f32' }, uLamps: { value: new Float32Array(48), type: 'vec4<f32>', size: 12 } }), U = shared.uniforms;
   const program = (vertex, fragment) => P.GlProgram.from({ vertex: HEAD + vertex, fragment: HEAD + fragment });
 
   const ground = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: sharp() });
   const quad = new P.Geometry({ attributes: { aAt: { buffer: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), format: 'float32x2' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
-  const screen = (body, blend) => { const m = new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; ${NOISE} ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * uView.zw); }`, `in vec2 vAt; out vec4 color; uniform sampler2D uGround; ${NOISE} void main() { vec2 p = uView.xy + vAt * uView.zw; ${body} }`), resources: { shared, uGround: ground.source } }) }); if (blend) m.blendMode = blend; return m; };
+  const [lie, thrown] = [0, 1].map(() => leafy && P.RenderTexture.create({ width: innerWidth + 2 * PAD, height: innerHeight + 2 * PAD, resolution: 0.25 }));
+  const screen = (body, blend) => { const m = new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; ${NOISE} ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * uView.zw); }`, `in vec2 vAt; out vec4 color; uniform sampler2D uGround; ${NOISE} ${leafy ? LAY : ''} void main() { vec2 p = uView.xy + vAt * uView.zw; ${body} }`), resources: { shared, uGround: ground.source, ...(leafy && { uLay: lie.source, uCast: thrown.source }) } }) }); if (blend) m.blendMode = blend; return m; };
 
   const floorLayer = screen(`
     float deep = wet(p), in_ = smoothstep(0.0, 6.7, deep); vec2 at = vAt; vec3 c;
@@ -59,11 +67,11 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       for (int i = 0; i < 8; i++) { vec4 r = uRings[i]; if (r.w > 0.0) c += in_ * vec3(0.85, 0.97, 0.9) * 0.5 * (1.0 - r.z) * smoothstep(3.2 - 1.8 * r.z, 0.0, abs(length((p - r.xy) * vec2(1.0, ${num(1 / 0.42)})) - r.w * (0.2 + r.z))); }
       c += vec3(0.8, 0.95, 0.85) * 0.3 * smoothstep(3.7, 0.0, abs(deep - 5.5 - 1.5 * sin(t * 1.3 + p.x * 0.05)));
     } else c = texture(uGround, at).rgb;
-    color = vec4(c, 1.0);`);
+    ${leafy ? 'vec4 m = lay(p); m.r *= 1.0 - 0.85 * thrown(p).r; c = mix(c, mix(vec3(0.07, 0.2, 0.07), vec3(0.42, 0.55, 0.2), m.r), 0.6 * m.a * (1.0 - in_)); c *= mix(mix(vec3(0.58, 0.68, 0.72), vec3(1.1, 1.08, 0.95), m.r), vec3(1.0), in_ * 0.6);' : ''} color = vec4(c, 1.0);`);
   const CLOUD = 'float n = noise(p / vec2(620.0, 330.0) + vec2(uTime * 0.035, uTime * 0.008)) * 0.7 + noise(p / vec2(210.0, 120.0) + vec2(uTime * 0.05, 0.0)) * 0.3;';
-  const shadeLayer = screen(`${CLOUD} float dim = smoothstep(0.5, 0.74, n), v = length((vAt - 0.5) * vec2(1.0, 0.85)); color = vec4(mix(${land.left ? 'vec3(1.0, 0.97, 0.88)' : 'vec3(1.0, 0.99, 0.94)'}, ${vec(land.dim)}, dim) * (1.0 - ${num(land.edge)} * smoothstep(0.42, 0.78, v)), 1.0);`, 'multiply');
+  const shadeLayer = screen(`${CLOUD} float dim = ${leafy ? '0.75 * (1.0 - lay(p).r)' : 'smoothstep(0.5, 0.74, n)'}, v = length((vAt - 0.5) * vec2(1.0, 0.85)); color = vec4(mix(${land.left ? 'vec3(1.0, 0.97, 0.88)' : 'vec3(1.0, 0.99, 0.94)'}, ${vec(land.dim)}, dim) * (1.0 - ${num(land.edge)} * smoothstep(0.42, 0.78, v)), 1.0);`, 'multiply');
   const lightLayer = screen(`${CLOUD} vec2 q = vAt * vec2(uView.z / uView.w, 1.0); float beams = smoothstep(0.45, 0.85, noise(vec2((q.x ${land.left ? '-' : '+'} q.y * 0.62) * 5.0 + uTime * 0.03, uTime * 0.05))); float sun = smoothstep(1.25, 0.0, distance(vAt, vec2(${land.left ? '-0.02' : '1.02'}, -0.08)));
-    float k = (0.1 * beams * smoothstep(1.0, 0.1, vAt.y) + 0.2 * sun * sun) * (1.0 - 0.7 * smoothstep(0.5, 0.74, n)); color = vec4(${land.left ? 'vec3(1.0, 0.8, 0.44)' : 'vec3(1.0, 0.9, 0.58)'} * k * ${num(land.sun)}, 0.0);`, 'add');
+    ${leafy ? 'n = 0.74 - 0.24 * lay(p).r;' : ''} float k = (0.1 * beams * smoothstep(1.0, 0.1, vAt.y) + 0.2 * sun * sun) * (1.0 - 0.7 * smoothstep(0.5, 0.74, n)); color = vec4(${land.left ? 'vec3(1.0, 0.8, 0.44)' : 'vec3(1.0, 0.9, 0.58)'} * k * ${num(land.sun)}, 0.0);`, 'add');
 
   // the night at the end of a game: it takes the colour out of everything but what stands in the light. uLamps: foot, reach, strength
   const nightLayer = () => screen(`float k = 0.0; for (int i = 0; i < 12; i++) { vec4 m = uLamps[i]; if (m.w > 0.0) { float d = max(0.0, 1.0 - length((p - m.xy) * vec2(1.0, 1.35)) / m.z); k += m.w * d * d * (3.0 - 2.0 * d); } }
@@ -82,13 +90,30 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       vec3 base = textureLod(uGround, (p - uView.xy) / uView.zw, 0.0).rgb; float shine = up * up * (0.3 + 0.55 * gust);
       vColor = vec4(mix(base * mix(0.87, 1.3, up), ${vec(land.tip)}, shine * 0.42) * (0.9 + 0.2 * aSeat.z), 1.0) * smoothstep(0.0, 1.5, tall); gl_Position = tall < 1.0 ? vec4(2.0, 2.0, 0.0, 1.0) : place(at);
     }`, 'in vec4 vColor; out vec4 color; void main() { color = vColor; }');
+  // the meadow's: thin, long and bent each its own way, one colour from root to tip or nearly so
+  const layer = leafy && new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; ${NOISE} ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * (uView.zw + ${2 * PAD}.0)); }`, `in vec2 vAt; out vec4 color; ${NOISE} ${LIGHT}
+    void main() { vec2 p = uView.xy - ${PAD}.0 + vAt * (uView.zw + ${2 * PAD}.0); color = vec4(light(p), noise(p / vec2(230.0, 120.0) + vec2(uTime * 0.62, uTime * 0.12)), noise(p / vec2(120.0, 62.0)) * 0.6 + noise(p / vec2(31.0, 17.0)) * 0.4, grow(p, 0.5)); }`), resources: { shared } }) }); if (layer) layer.blendMode = 'none';
+  const meadowProgram = leafy && program(`
+    in vec3 aBlade; in vec4 aSeat; out vec4 vColor; out vec2 vEdge; uniform vec2 uSpan; ${NOISE} ${LAY} ${PLACE}
+    void main() {
+      vec4 r = fract(aSeat.zwzw * vec4(17.3, 23.9, 41.7, 61.1) + aBlade.z * vec4(0.37, 0.61, 0.23, 0.79)); // this blade's own numbers
+      vec2 p = aSeat.xy * uSpan; p += uSpan * floor((uView.xy + uView.zw * 0.5 - p) / uSpan + 0.5) + (r.xy - 0.5) * vec2(17.0, 9.0);
+      vec4 m = lay(p), s = thrown(p); m.r *= 1.0 - 0.85 * s.r; float up = aBlade.y, trod = min(1.0, s.g + s.b), tall = (10.0 + 10.0 * r.z + 9.0 * m.b) * m.a, gust = m.g;
+      vec2 q = (p - uHero.xy) * vec2(1.0, 2.2); float near = smoothstep(58.0, 14.0, length(q)) * mix(0.25, 1.0, smoothstep(20.0, 260.0, uHero.z));
+      float lean = (r.w - 0.5) * 1.15 + 0.3 - 1.05 * gust * gust + (0.05 + 0.16 * gust) * sin(uTime * mix(2.4, 4.6, r.x) + r.y * 6.3) + mix((s.g - s.b) * 1.25, (q.x < 0.0 ? -1.0 : 1.0) * 1.1, near); tall *= 1.0 - 0.42 * max(near, trod);
+      float a = lean * (0.45 + 0.55 * up) + (r.x - 0.5) * 0.7 * up; vec2 at = p + vec2(aBlade.x + sin(a) * tall * up, -cos(a) * tall * up);
+      float L = clamp(m.r * 0.9 + 0.1 + (m.b - 0.5) * 0.34 + (r.y - 0.5) * 0.26 + 0.1 * gust * up, 0.0, 1.0); vec3 c = L < 0.5 ? mix(${vec([0.05, 0.19, 0.075])}, ${vec([0.21, 0.43, 0.13])}, L * 2.0) : mix(${vec([0.21, 0.43, 0.13])}, ${vec([0.64, 0.73, 0.34])}, L * 2.0 - 1.0);
+      vColor = vec4(c * mix(0.8, 1.1, up) * (0.92 + 0.16 * r.z), 1.0); vEdge = vec2(aBlade.x, 0.85 - 0.6 * up * up); gl_Position = tall < 2.5 ? vec4(2.0, 2.0, 0.0, 1.0) : place(at);
+    }`, 'in vec4 vColor; in vec2 vEdge; out vec4 color; void main() { color = vColor * clamp(vEdge.y + 0.5 - abs(vEdge.x), 0.0, 1.0); }');
   const own = new P.UniformGroup({ uSpan: { value: new Float32Array(2), type: 'vec2<f32>' } }); let grass = null, field = null;
   function sow(room) { // further tufts first, so that the nearer ones cover them
-    const X = max(2600, innerWidth + 200), Y = max(1200, innerHeight + 80), n = floor(X * Y / room), r = random(5), seat = new Float32Array(n * 4), blades = [], index = []; own.uniforms.uSpan.set([X, Y]); own.update();
+    const X = leafy ? innerWidth + 160 : max(2600, innerWidth + 200), Y = leafy ? innerHeight + 120 : max(1200, innerHeight + 80), n = floor(X * Y / room), r = random(5), seat = new Float32Array(n * 4), blades = [], index = []; own.uniforms.uSpan.set([X, Y]); own.update();
     for (let i = 0; i < n; i++) seat.set([r(), i / n, r(), (r() - 0.5) * 0.5], i * 4);
-    for (const [x, h, w] of [[-2.6, 0.8, 0.9], [0, 1.1, 1.05], [2.8, 0.7, 0.85]]) { const k = blades.length / 3; blades.push(x - w, 0, 0, x + w, 0, 0, x - w * 0.8, h * 0.5, 0, x + w * 0.8, h * 0.5, 0, x, h, 0); index.push(k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 4); }
+    if (leafy) for (let b = 0; b < 3; b++) { const k = blades.length / 3; /* the foot is always covered */ for (const u of [0.2, 0.6, 1]) blades.push(-1 + 0.35 * u, u, b, 1 - 0.35 * u, u, b); index.push(k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 5, k + 2, k + 5, k + 4); }
+    else for (const [x, h, w] of [[-2.6, 0.8, 0.9], [0, 1.1, 1.05], [2.8, 0.7, 0.85]]) { const k = blades.length / 3; blades.push(x - w, 0, 0, x + w, 0, 0, x - w * 0.8, h * 0.5, 0, x + w * 0.8, h * 0.5, 0, x, h, 0); index.push(k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 4); }
     const tufts = (seat, n) => new P.Geometry({ attributes: { aBlade: { buffer: new Float32Array(blades), format: 'float32x3' }, aSeat: { buffer: seat, format: 'float32x4', instance: true } }, indexBuffer: new Uint32Array(index), instanceCount: n });
-    grass = tufts(seat, n); field = { X, Y, n, seat, tufts };
+    let order = seat; if (leafy) { order = seat.slice(); for (let i = n - 1; i > 0; i--) { const j = floor(r() * (i + 1)) * 4, k = i * 4, q = order.slice(k, k + 4); order.copyWithin(k, j, j + 4); order.set(q, j); } } // in any order, like fur: in rows, the seam where the field wraps round would show
+    grass = tufts(order, n); field = { X, Y, n, seat, tufts };
   }
   // the tufts of the field that grow before the feet of whoever stands at x, y: [distance to the side, then its seat]
   function before(x, y, half) {
@@ -104,8 +129,11 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
   // ---- pictures made once
   const GLOW = pic(128, 128, (c) => { glow(c, 64, 64, 64, 64, '255,164,62', 0.26); glow(c, 64, 64, 22, 20, '255,206,120', 0.3); });
   const SEED = pic(8, 8, (c) => glow(c, 4, 4, 4, 4, '255,246,214', 1)), BIT = pic(8, 4, (c) => { c.fillStyle = land.bit; c.beginPath(); c.ellipse(4, 2, 4, 1.4, 0, 0, 7); c.fill(); });
-  const SAILS = pic(270, 270, (c) => { c.translate(135, 135); c.scale(1 / 0.94, 1); c.translate(1, 186); sails(c, 0); }), DUCK = pic(56, 40, (c) => { c.translate(26, 26); duck(c, 0, 0, 1, 0); }), WADE = pic(110, 44, (c) => { glow(c, 55, 22, 46, 14, '66,128,118', 0.95); c.strokeStyle = 'rgba(228,246,226,.6)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(55, 19, 30, 9, 0, 0.1, PI - 0.1); c.stroke(); });
+  const SAILART = sprite(270, 270, (c) => { c.translate(135, 135); c.scale(1 / 0.94, 1); c.translate(1, 186); sails(c, 0); }).cv, SAILS = tex(SAILART), DUCK = pic(56, 40, (c) => { c.translate(26, 26); duck(c, 0, 0, 1, 0); }), WADE = pic(110, 44, (c) => { glow(c, 55, 22, 46, 14, '66,128,118', 0.95); c.strokeStyle = 'rgba(228,246,226,.6)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(55, 19, 30, 9, 0, 0.1, PI - 0.1); c.stroke(); });
   const SHADE = pic(64, 64, (c) => glow(c, 32, 32, 32, 32, '6,18,4', 0.7));
+  // the shadow of a picture: its own outline, small, laid over to the left as the sun is low on the right
+  const outlines = new Map(), outline = (cv) => { if (!outlines.has(cv)) { const c = document.createElement('canvas').getContext('2d'); c.canvas.width = Math.ceil(cv.width / 3); c.canvas.height = Math.ceil(cv.height / 3); c.drawImage(cv, 0, 0, c.canvas.width, c.canvas.height); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#f00'; c.fillRect(0, 0, 999, 999); outlines.set(cv, P.Texture.from(c.canvas)); } return outlines.get(cv); };
+  const LAID = new P.Matrix(1, 0, 0.92, -0.38, 0, 0), TREAD = leafy && pic(64, 64, (c) => { glow(c, 32, 32, 32, 32, '255,255,255', 1); glow(c, 32, 32, 26, 26, '255,255,255', 1); });
   const PUFF = pic(64, 64, (c) => glow(c, 32, 32, 32, 32, '236,252,248', 0.8));
 
   const PETAL = pic(12, 12, (c) => shape(c, 'M1 6Q4 0 11 3L9 6 11 9Q4 12 1 6Z', '#f7b7c6'));
@@ -133,7 +161,7 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
   const world = land, cam = { x: 0, y: 0 }, v = [0, 0];
   window.Scene = class {
     constructor() {
-      this.tiles = new P.Container(); this.stand = new P.Container({ sortableChildren: true }); this.under = new P.Container(); this.bed = new P.Container(); this.bed.addChild(this.tiles, this.under); this.made = new Map(); this.shown = ''; this.marks = []; this.t = 0; this.wet = 0; this.bits = []; this.rings = []; this.times = []; this.since = 0; this.coarse = 0;
+      this.tiles = new P.Container(); this.stand = new P.Container({ sortableChildren: true }); this.under = new P.Container(); this.bed = new P.Container(); this.bed.addChild(this.tiles, this.under); this.made = new Map(); this.shown = ''; this.marks = []; this.t = 0; this.wet = 0; this.cast = new P.Container(); this.trail = []; this.trod = [0, 0]; this.bits = []; this.rings = []; this.times = []; this.since = 0; this.coarse = 0;
       const air = this.air = new P.Container(), r = random(3), { kind: drift, n, motes = 0 } = land.drift; this.seeds = Array.from({ length: n + motes }, (_, i) => { const what = i < n ? drift : 'seed'; const s = new P.Sprite({ texture: what === 'seed' ? SEED : PETAL, anchor: 0.5 }); s.k = [r(), r(), 0.6 + r() * 0.8]; s.width = s.height = (what === 'seed' ? 5 : 8) * s.k[2]; s.alpha = 0.75; s.size = s.scale.y; s.leafy = what !== 'seed'; air.addChild(s); return s; });
       this.flies = Array.from({ length: land.butterflies || 0 }, (_, i) => { const o = new P.Container(); for (const s of [1, -1]) { const g = new P.Sprite({ texture: WING[i % 3], anchor: { x: 0, y: 0.5 }, width: 12, height: 15 }); g.side = s * g.scale.x; o.addChild(g); } air.addChild(o); return o; });
       this.hero = new P.Container(); this.skin = null; this.wade = new P.Sprite({ texture: WADE, anchor: 0.5, width: 110, height: 44 }); this.hero.addChild(this.wade); this.bare = 0; this.stand.addChild(this.hero);
@@ -165,8 +193,8 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
     ripple(x, y, size) { if (this.marks.some((m) => m.water && m.water(x, y))) { this.rings.push([x, y, 0, size]); if (this.rings.length > 8) this.rings.shift(); } }
     resize() {
       this.w = innerWidth; this.h = innerHeight; const k = this.coarse ? 1 : sharp(); app.renderer.resize(this.w, this.h, k); ground.resize(this.w, this.h, this.coarse ? 1 : k);
-      if (this.field) { this.field.destroy(); grass.destroy(true); } sow(this.coarse > 1 ? 255 : 85);
-      this.field = new P.Mesh({ geometry: grass, shader: new P.Shader({ glProgram: grassProgram, resources: { shared, own, uGround: ground.source } }) }); app.stage.addChildAt(this.field, 1);
+      if (this.field) { this.field.destroy(); grass.destroy(true); } if (leafy) for (const o of [lie, thrown]) o.resize(this.w + 2 * PAD, this.h + 2 * PAD, 0.25); sow((this.coarse > 1 ? 3 : 1) * (leafy ? 52 : 85));
+      this.field = new P.Mesh({ geometry: grass, shader: new P.Shader({ glProgram: leafy ? meadowProgram : grassProgram, resources: { shared, own, ...(leafy ? { uLay: lie.source, uCast: thrown.source } : { uGround: ground.source }) } }) }); app.stage.addChildAt(this.field, 1);
       for (const m of this.fronts || []) { m.geometry.destroy(true); m.destroy(); } this.fronts = land.feet ? [96, 2400].map((most) => { const m = new P.Mesh({ geometry: field.tufts(new Float32Array(most * 4), 1), shader: this.field.shader }); m.most = most; this.stand.addChild(m); return m; }) : []; this.shown = '';
     }
     pan(dt, x, y, on) { // as in the canvas version
@@ -183,10 +211,10 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       const now = [a, b, c, d].join(); if (now === this.shown) { const [e, f, g, h] = range(CHUNK * 1.7); for (let y = f; y <= h; y++) for (let x = e; x <= g; x++) if (!chunks.has(`${x},${y}`)) { chunk(x, y); return; } return; } this.shown = now; // meanwhile, lay out what comes next, one square a frame
       for (const [key, q] of chunks) if (q.cx < a - 1 || q.cx > c + 1 || q.cy < b - 1 || q.cy > d + 1) { if (q.tile) { q.tile.destroy({ texture: true, textureSource: true }); q.cv.close?.(); } chunks.delete(key); }
       const from = []; for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) from.push(chunk(x, y)); this.marks = marksIn(cam.x, cam.y, cam.x + this.w, cam.y + this.h, 960); from.push(...this.marks);
-      this.plant(from.flatMap((q) => [...(q.kind ? [] : q.clumps), ...q.blooms])); const want = new Set(from.flatMap((q) => [...(q.kind ? q.clumps : []), ...q.things])); // the clumps at a landmark stand before its walls, as things
+      this.plant(from.flatMap((q) => [...(q.kind || leafy ? [] : q.clumps), ...q.blooms])); const want = new Set(from.flatMap((q) => [...(q.kind && (!leafy || q.kind === 'pond') ? q.clumps : []), ...q.things])); // the clumps at a landmark stand before its walls, as things
       for (const m of this.marks) if (m.kind === 'pond') for (const s of (m.ducks ||= (m.fish ? [0, 1, 2, 3] : [0, 1]).map((k) => ({ k, m, x: m.x, y: m.y, duck: true })))) want.add(s);
       if (this.quest?.bale) want.add(this.quest.bale);
-      for (const [s, o] of this.made) if (!want.has(s)) { o.destroy({ children: true }); this.made.delete(s); }
+      for (const [s, o] of this.made) if (!want.has(s)) { o.cast?.destroy({ children: true }); o.destroy({ children: true }); this.made.delete(s); }
       for (const s of want) if (!this.made.has(s)) { const o = this.make(s); o.position.set(s.x, s.y); o.zIndex = s.y; this.made.set(s, o); (s.duck && s.m.fish ? this.under : this.stand).addChild(o); }
     }
     plant(list) {
@@ -199,9 +227,12 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       if (s.duck && s.m.fish) { const o = this.fish(0.8); o.scale.set(0.4); return o; }
       if (s.duck) return new P.Sprite({ texture: DUCK, anchor: { x: 26 / 56, y: 26 / 40 }, width: 56, height: 40 });
       if (s.blades) { const t = tuft(s), h = tall(s); return new P.Sprite({ texture: t, anchor: { x: 0.5, y: 1 }, width: h * 2.4, height: h * 1.7 }); }
-      const o = new P.Container(); o.layers = (s.frames ? [s.frames[0]] : s.parts).map((cv) => new P.Sprite({ texture: tex(cv), anchor: { x: (s.ox ?? s.w / 2) / s.w, y: (s.oy ?? s.h - 8) / s.h }, width: s.w, height: s.h })); o.body = o.layers[0]; if (s.prop) o.addChild(new P.Sprite({ texture: SHADE, anchor: 0.5, x: -14, width: 130, height: 38 })); o.addChild(...o.layers); // the shadows of the others are painted on the ground
+      const o = new P.Container(); o.layers = (s.frames ? [s.frames[0]] : s.parts).map((cv) => new P.Sprite({ texture: tex(cv), anchor: { x: (s.ox ?? s.w / 2) / s.w, y: (s.oy ?? s.h - 8) / s.h }, width: s.w, height: s.h })); o.body = o.layers[0]; if (s.prop && !leafy) o.addChild(new P.Sprite({ texture: SHADE, anchor: 0.5, x: -14, width: 130, height: 38 })); o.addChild(...o.layers); // the shadows of the others are painted on the ground
       o.lamps = (s.light || []).map(([x, y, R]) => o.addChild(new P.Sprite({ texture: GLOW, anchor: 0.5, x, y, width: R * 1.6, height: R * 1.6, blendMode: 'add' })));
-      if (s.draw) { const hub = new P.Container(); hub.position.set(-1, -186); hub.scale.x = 0.94; o.sails = new P.Sprite({ texture: SAILS, anchor: 0.5, width: 270, height: 270 }); hub.addChild(o.sails); o.addChild(hub); } return o;
+      if (s.draw) { const hub = new P.Container(); hub.position.set(-1, -186); hub.scale.x = 0.94; o.sails = new P.Sprite({ texture: SAILS, anchor: 0.5, width: 270, height: 270 }); hub.addChild(o.sails); o.addChild(hub); }
+      if (leafy && s.parts) { // it lies in the light the blades take, not on the picture
+        o.cast = new P.Container(); o.cast.setFromMatrix(LAID); const black = (cv, at) => o.cast.addChild(new P.Sprite({ texture: outline(cv), blendMode: 'max', ...at })); s.parts.forEach((cv, i) => { const { x, y } = o.layers[i].anchor; black(cv, { anchor: { x, y }, width: s.w, height: s.h }); }); if (o.sails) o.turn = black(SAILART, { anchor: 0.5, x: -1, y: -186, width: 270 * 0.94, height: 270 }); this.cast.addChild(o.cast);
+      } return o;
     }
     draw(t, dt, pet) {
       const { w, h, hero } = this, wet = this.marks.some((m) => m.water && m.water(pet.x, pet.y)); this.wet += ((wet ? 1 : 0) - this.wet) * min(1, dt * 8);
@@ -209,7 +240,9 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       U.uRings.fill(0); this.rings.forEach((q, i) => U.uRings.set(q, i * 4)); shared.update();
       pet.area = this.area;
 
-      const wind = (x, y) => -0.05 - 0.13 * (1 + sin(t * 1.4 + x * 0.011 + y * 0.017)) + 0.05 * sin(t * 3.6 + x * 0.05), left = cam.x - 230, right = cam.x + w + 230, top = cam.y - 60, low = cam.y + h + 330, rows = [[], []]; if (kind === 'Sheep') this.lead(t, dt, pet, rows[1]); if (kind === 'Shiba') this.fetch(t, dt, pet);
+      const wind = (x, y) => -0.05 - 0.13 * (1 + sin(t * 1.4 + x * 0.011 + y * 0.017)) + 0.05 * sin(t * 3.6 + x * 0.05), left = cam.x - 230, right = cam.x + w + 230, top = cam.y - 60, low = cam.y + h + 330, rows = [[], []];
+      const tallest = leafy ? [...this.made.keys()].filter((m) => !m.blades && !m.duck) : [], clear = (s, list) => { const by = tallest.filter((m) => m.y > s.y && m.y - m.h * 0.92 < s.y + 12 && abs(m.x - s.x) < 60 + m.w / 2); return by.length ? list.filter((q) => !by.some((m) => abs(m.x - s.x - q[0]) < m.w * (m.herd ? 0.3 : 0.42))) : list; }; // the grass at the feet is drawn last: none of it over what stands nearer
+      if (kind === 'Sheep') this.lead(t, dt, pet, rows[1], clear); if (kind === 'Shiba') this.fetch(t, dt, pet);
       for (const [s, o] of this.made) {
         if (s.x < left || s.x > right || s.y < top || s.y > low) continue;
         if (s.blades) { const dx = s.x - pet.x, d = hypot(dx, (s.y - pet.y) * 2.2); o.skew.x = wind(s.x, s.y) + (d < 62 ? (1 - d / 62) * (dx < 0 ? -1 : 1) : 0); continue; }
@@ -217,7 +250,9 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
         if (s.duck) { const q = t * 0.13 + s.k * 0.55; o.position.set(s.m.x + 120 * sin(q) + (s.m === this.quest?.pond ? 70 - 140 * this.quest.ducks : 0), s.m.y + 14 + 34 * cos(q * 1.7 + s.k) + 0.8 * sin(t * 2.2 + s.k)); o.scale.x = abs(o.scale.x) * (cos(q) > 0 ? 1 : -1); o.zIndex = floor(o.y); continue; }
         if (s.herd) { if (!s.hop && ((pet.speed > 150 && !(this.quest?.count > 3) && hypot(s.x - pet.x, (s.y - pet.y) * 2) < 95) || (this.quest?.cheer > 0 && Math.random() < dt * 3))) s.hop = 1; s.hop = max(0, s.hop - dt / 0.42); o.body.y = -15 * sin(PI * s.hop);
           if (s.on !== field) { s.on = field; s.tufts = before(s.x, s.y, 36).filter(([dx]) => !s.low || dx > 4); } // a head that is down lies before the grass on its side
-          if (!s.hop) { const over = pet.y > s.y && pet.y - s.y < 90; for (const q of s.tufts) if (!over || abs(s.x + q[0] - pet.x) > 36) rows[1].push(q); } }
+          if (!s.hop) { const over = pet.y > s.y && pet.y - s.y < 90; for (const q of clear(s, s.tufts)) if (!over || abs(s.x + q[0] - pet.x) > 36) rows[1].push(q); } }
+        else if (leafy && s.parts && !s.prop) { if (s.on !== field) { s.on = field; s.tufts = before(s.x, s.y - 4, s.sway ? s.w * 0.14 : min(62, s.w * 0.45)); } const over = pet.y > s.y && pet.y - s.y < 90; for (const q of clear(s, s.tufts)) if (!over || abs(s.x + q[0] - pet.x) > 36) rows[1].push(q); }
+        if (o.cast) { o.cast.position.set(o.x, o.y - 3); if (o.turn) o.turn.rotation = t * 0.55; }
         if (s.frames) o.body.texture = tex(s.frames[floor(t * s.pace + s.at) % s.frames.length]);
         if (s.sway) o.layers.forEach((b, i) => { b.skew.x = s.sway * (0.7 + i * 0.7) * sin(t * 1.1 + s.x + i * 0.7) + (s.shake ? 0.07 * s.shake * sin(s.shake * 34) : 0); }); if (s.bob) { o.rotation = 0.03 * sin(t * 0.9); o.y = s.y + 2 * sin(t * 1.3); } if (o.sails) o.sails.rotation = t * 0.55;
         const hides = s.y > pet.y && abs(s.x - pet.x) < (s.hideW || s.w * 0.5) && s.y - pet.y < (s.hideH || s.h * 0.8); o.alpha += ((hides ? 0.45 : 1) - o.alpha) * min(1, dt * 6);
@@ -230,22 +265,26 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
         this.fronts.forEach((m, k) => { const b = m.geometry.getBuffer('aSeat'), n = min(m.most, rows[k].length); for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) b.data[i * 4 + c] = rows[k][i][c + 1]; b.update(); m.geometry.instanceCount = n; m.visible = n > 0; m.zIndex = k ? 1e9 : pet.y + 0.5; });
       }
 
+      if (leafy) { // where it ran the grass stays down a moment, then rises
+        const [x, y] = this.trod, dx = pet.x - x, dy = pet.y - y, d = hypot(dx, dy); if (d > 15) { this.trod = [pet.x, pet.y]; if (d < 200 && !wet && pet.pose.y < 6) for (let i = Math.ceil(d / 18); i > 0; i--) { const k = i / Math.ceil(d / 18), way = 0.5 + 0.5 * dx / d, o = new P.Sprite({ texture: TREAD, anchor: 0.5, width: 76, height: 36, blendMode: 'max', tint: (Math.round(255 * way) << 8) | Math.round(255 * (1 - way)) }); o.position.set(x + dx * k, y + dy * k); o.u = 0; this.cast.addChild(o); this.trail.push(o); } }
+        this.trail = this.trail.filter((o) => { o.u += dt / 2.4; if (o.u >= 1) { o.destroy(); return false; } const k = clamp((o.u - 0.2) / 0.8); o.alpha = 1 - k * k * (3 - 2 * k); return true; }); this.cast.position.set(PAD - cam.x, PAD - cam.y);
+      }
       if (!wet && pet.speed > 260 && this.bits.length < 40 && Math.random() < dt * 34) { const o = new P.Sprite({ texture: BIT, anchor: 0.5, width: 6, height: 3 }); this.stand.addChild(o); this.bits.push({ o, x: pet.x + (Math.random() - 0.5) * 30, y: pet.y, up: 4, vx: (Math.random() - 0.5) * 130, vy: 90 + Math.random() * 90, u: 0 }); } // torn grass
       this.bits = this.bits.filter((b) => { b.u += dt / 0.8; if (b.u >= 1) { b.o.destroy(); return false; } b.vy -= 320 * dt; b.up = max(0, b.up + b.vy * dt); b.x += b.vx * dt; b.o.position.set(b.x, b.y - b.up); b.o.zIndex = floor(b.y) + 2; b.o.rotation += dt * 9; b.o.alpha = 1 - b.u * b.u; return true; });
       for (const s of this.seeds) { const { leafy, k: [u, y, k] } = s, W = w + 60; s.position.set(mod(u * W + t * (leafy ? 26 : -19) * k - cam.x, W) - 30, mod(y * (h + 40) + (leafy ? t * 30 * k : 0) + 24 * sin(t * 0.6 + y * 30) - cam.y, h + 40) - 20); if (leafy) { s.rotation = t * 0.9 + u * 12; s.scale.y = s.size * (0.35 + 0.65 * abs(sin(t * 2.1 + u * 9))); } }
       this.flies.forEach((o, i) => { const q = t * 0.2 + i * 9; o.position.set(mod(i * 317 + 260 * sin(q * 1.3 + i) - cam.x, w + 80) - 40, mod(i * 211 + 170 * sin(q * 1.9) + 9 * sin(t * 3.1 + i) - cam.y, h + 80) - 40); o.visible = o.y + cam.y > 120; for (const g of o.children) g.scale.x = g.side * (0.25 + 0.75 * abs(sin(t * 9 + i))); });
 
       for (const s of [...sheets, ...flora]) if (s.fresh) { s.source.update(); s.fresh = false; }
-      this.tiles.position.set(-cam.x, -cam.y); this.field.position.set(-cam.x, -cam.y); this.flora.position.set(-cam.x, -cam.y); this.under.position.set(-cam.x, -cam.y); this.stand.position.set(-cam.x, -cam.y); app.renderer.render({ container: this.bed, target: ground, clear: true, clearColor: land.base }); app.render(); this.watch();
+      this.tiles.position.set(-cam.x, -cam.y); this.field.position.set(-cam.x, -cam.y); this.flora.position.set(-cam.x, -cam.y); this.under.position.set(-cam.x, -cam.y); this.stand.position.set(-cam.x, -cam.y); if (layer) { app.renderer.render({ container: layer, target: lie, clear: true, clearColor: [0, 0, 0, 0] }); app.renderer.render({ container: this.cast, target: thrown, clear: true, clearColor: [0, 0, 0, 0] }); } app.renderer.render({ container: this.bed, target: ground, clear: true, clearColor: land.base }); app.render(); this.watch();
     }
-    lead(t, dt, pet, low) { // the lost sheep, what there is to do, and the way
+    lead(t, dt, pet, low, clear) { // the lost sheep, what there is to do, and the way
       const { quest: q, w, h } = this; q.update(dt, pet);
       const solid = [pet, ...q.lost.map((o) => o.sheep), ...[...this.made.keys()].filter((m) => m.parts || m.herd)]; // what may stand before a sheep: the grass at its feet, drawn last, must not show through
       for (const o of this.lambs) {
         const s = o.q.sheep, { c } = o; o.visible = abs(s.x - cam.x - w / 2) < w / 2 + 120 && abs(s.y - cam.y - h / 2) < h / 2 + 170; if (!o.visible) continue;
         if (s.state !== 'sleep' || abs(t - o.drawn) > 0.12) { o.drawn = t; c.clearRect(0, 0, 240, 240); c.save(); c.translate(120, 240 * Sheep.at.cursor); c.scale(s.scale, s.scale); Sheep.draw(c, { ...s.pose, yaw: s.pose.yaw + s.yaw }, { coat: 'cream', edge: false }); c.restore(); o.skin.texture.source.update(); } // a sleeper hardly moves
         o.position.set(s.x + (o.q.kind === 'windmill' && o.q.state === 'lost' ? sin(t * 38) : 0), s.y); if (abs(o.zIndex - s.y) >= 1) o.zIndex = s.y; o.wade.alpha += ((this.marks.some((m) => m.water && m.water(s.x, s.y)) ? 1 : 0) - o.wade.alpha) * min(1, dt * 8);
-        if (s.pose.y < 6 && s.pose.chY + s.pose.hdY > 45 && !solid.some((m) => m.y > s.y && m.y - s.y < 110 && abs(m.x - s.x) < 80)) low.push(...before(s.x, s.y, 32));
+        if (s.pose.y < 6 && s.pose.chY + s.pose.hdY > 45 && !solid.some((m) => m.y > s.y && m.y - s.y < 110 && abs(m.x - s.x) < 80)) low.push(...clear(s, before(s.x, s.y, 32)));
       }
       const bale = this.made.get(q.bale); if (bale) { bale.y = q.bale.y; bale.zIndex = q.bale.y; bale.body.rotation = 0.05 * sin(q.bale.go * 12) * (1 - q.bale.go); }
       this.garland.forEach((o, i) => { const art = q.flowers[i]; o.visible = !!art && pet.action !== 'roll' && pet.action !== 'dizzy'; if (o.visible) { o.texture = tex(art); o.width = o.height = 12; o.y = [-40, -47, -37, -34, -31, -28][i] - pet.pose.y * 0.7 + (Sheep.REST.chY - pet.pose.chY) * 0.6; } });
