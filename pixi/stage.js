@@ -28,7 +28,7 @@ const Stage = (() => {
 
   async function open({ background, antialias = true, art }) { // art: a sheet of pictures, as [its file, () => what that file defines]
     app = new P.Application();
-    try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias, preference: 'webgl', autoStart: false, background }); } catch { location.replace('../index.html' + location.search); return new Promise(() => {}); } // no WebGL: the canvas version, and this scene never goes on
+    try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias, preference: 'webgl', autoStart: false, background }); if (app.renderer.type !== P.RendererType.WEBGL) throw 0; } catch { location.replace('../plain.html' + location.search); return new Promise(() => {}); } // no WebGL: the canvas version, and this scene never goes on
     app.canvas.id = 'stage'; $('scene').append(app.canvas);
     if (me.look) { // painted as ever on a page of its own, then drawn over
       page = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: sharp(), antialias }); own.shared = new P.UniformGroup({ uView: vec4(), uTime: f32(), uNight: f32() });

@@ -40,6 +40,7 @@ html.octopus.play #moves { background: #0a1a30d0 !important; }
 #cover.gone { opacity: 0; visibility: hidden; pointer-events: none; }
 @keyframes bob { from { transform: translateY(10px); } to { transform: translateY(-14px); } }
 @media (prefers-reduced-motion: reduce) { #cover img { animation: none; } }
+h1 a { display: flex; border-radius: 50%; }
 </style>
 </head>
 <body>
@@ -53,7 +54,7 @@ html.octopus.play #moves { background: #0a1a30d0 !important; }
 </script>
 <div id="scene" aria-hidden="true"><canvas id="bed"></canvas><div id="water"></div><canvas id="land"></canvas><div id="world"></div><canvas id="back"></canvas></div>
 <header>
-  <h1><img id="logo" src="../shiba.svg" alt="" width="40" height="40"><span id="name">Shiba cursor</span></h1>
+  <h1><a href="../index.html" title="All the animals" draggable="false"><img id="logo" src="../shiba.svg" alt="All the animals" width="40" height="40"></a><span id="name">Shiba cursor</span></h1>
   <span id="fps"></span>
   <nav aria-label="Views"><a href="#play" draggable="false">Play</a><a href="#sheet" draggable="false">Sprite sheet</a></nav>
   <div id="pets" role="group" aria-label="Choose an animal"></div>

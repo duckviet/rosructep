@@ -155,9 +155,10 @@ q = new Quest(marks); q.restore(['hay', 'pond']); run(1); assert.equal(q.count, 
     const f = new Follow(Fennec, 0, 0, 1); f.yaw = 0; f.sound = [1000, 0]; for (let i = 0; i < 90; i++) f.update(1 / 60); const p = f.pet.lean(f, f.pose); assert(p.listen > 0.8 && Math.abs(f.yaw + p.hdYaw + p.hear - Math.PI / 2) < 0.2, 'they point at the sound');
   }
 }
-{ // every animal in pets.js has all it names
+{ // every animal in pets.js has all it names, the main page's picture and story too
   const PETS = require('../pets.js'), here = (f) => assert(fs.existsSync(path.join(__dirname, f)), `${f} is missing`), looks = fs.readFileSync(path.join(__dirname, 'looks.js'), 'utf8'), tokens = Object.keys(PETS.shiba.ui).join();
-  for (const [k, { name, draws = `${k}.js`, files, look, grass, ui }] of Object.entries(PETS)) {
+  for (const [k, { name, draws = `${k}.js`, files, look, grass, ui, story }] of Object.entries(PETS)) {
+    assert(story, `${k} has no story`); here(`../home/${k}.webp`);
     here(`../${draws}`); here(`../${k}.svg`); for (const f of files) here(`${f}.js`); assert.equal(require(`../${draws}`).name, name); assert.equal(Object.keys(ui).join(), tokens, `${k}: a colour is missing`);
     for (const w of [look, grass]) if (w) assert(new RegExp(`^    ${w}: \\{`, 'm').test(looks), `${k}: looks.js has no ${w}`);
   }
