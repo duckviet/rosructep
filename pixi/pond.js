@@ -1,16 +1,13 @@
 /* The koi's Play view: the whole screen is water, and the water holds the sky. Its two signs: where the fish swims the sky breaks into zigzags and thin drawn lines, and heals behind it; and a slanting beam of light comes from where the next trial is.
    The sky in the water goes with the way made: dawn, rain, gold, dusk, and night for the dragon. What stands in the water is seen twice, the second time upside down and torn.
    Back to front: the water (drawn at less than full size), reflections, the shoal, what floats and the koi, rings, what stands, light, paper. The land comes from worlds.js, the rules from climb.js. */
-if (new URLSearchParams(location.search).get('pet') === 'koi') (async () => {
+(async () => {
   'use strict';
   const P = PIXI, { sin, cos, min, max, floor, hypot, abs, exp, atan2, PI } = Math, TAU = PI * 2, { sprite, glow, oval, shape, random, seedOf } = Scene.parts;
-  const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mod = (a, n) => ((a % n) + n) % n, sharp = () => min(devicePixelRatio || 1, 2), ease = (rate, dt) => 1 - exp(-rate * dt);
-  const app = new P.Application();
-  try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias: true, preference: 'webgl', autoStart: false, background: '#6fb0cf' }); } catch { location.replace('../index.html?pet=koi'); return; } // no WebGL: the canvas version
-  app.canvas.id = 'stage'; document.getElementById('scene').append(app.canvas);
-  const art = new Image(); await new Promise((done, fail) => { const s = document.createElement('script'); s.src = 'pond-art.js'; s.onload = done; s.onerror = fail; document.head.append(s); }); art.src = PondArt.src; await art.decode();
-  const land = Lands.Koi(), known = new Map(), tex = (cv) => { if (!known.has(cv)) known.set(cv, P.Texture.from(cv)); return known.get(cv); }, pic = (w, h, paint) => tex(sprite(w, h, paint).cv), put = (texture, w, h, more = {}) => new P.Sprite({ texture, anchor: 0.5, width: w, height: h, ...more });
-  const SHEET = P.Texture.from(art), box = PondArt.box, ART = {}; SHEET.source.autoGenerateMipmaps = true; for (const k in box) ART[k] = new P.Texture({ source: SHEET.source, frame: new P.Rectangle(...box[k]) });
+  const { area, program, map, cam, v, vec4, f32, quad, COMMON, PLACE, clamp, mod, ease, sharp } = Stage;
+  const { app, art, box } = await Stage.open({ background: '#6fb0cf', art: ['pond-art.js', () => PondArt] });
+  const land = Lands.Koi(), { tex, send } = Stage.pictures(), pic = (w, h, paint) => tex(sprite(w, h, paint).cv), put = (texture, w, h, more = {}) => new P.Sprite({ texture, anchor: 0.5, width: w, height: h, ...more });
+  const SHEET = P.Texture.from(art), ART = {}; SHEET.source.autoGenerateMipmaps = true; for (const k in box) ART[k] = new P.Texture({ source: SHEET.source, frame: new P.Rectangle(...box[k]) });
   const WASH = (() => { const cv = document.createElement('canvas'), n = cv.width = cv.height = 220, c = cv.getContext('2d'), d = c.createImageData(n, n), r = random(21); for (let i = 0; i < n * n; i++) { const v = r(), dark = v < 0.5; d.data.set(dark ? [52, 44, 96, 60 * r() * r()] : [255, 250, 236, 84 * r() * r()], i * 4); } c.putImageData(d, 0, 0); return cv; })(); // pigment settled in the paper: laid over the animals
   const FILMS = ['red', 'kohaku'].map((coat) => Array.from({ length: 20 }, (_, i) => pic(210, 150, (c) => { c.translate(105, 66); const p = Koi.clips.walk.pose(i / 20); Koi.draw(c, { ...p, yaw: p.yaw + PI / 2 }, { coat, edge: false, wash: WASH }); })));
 
@@ -20,18 +17,13 @@ if (new URLSearchParams(location.search).get('pet') === 'koi') (async () => {
   const SKIES = [DAWN, DAWN, RAIN, RAIN, GOLD, GOLD, GOLD, DUSK]; // by the number of scales
 
   // ---- the shaders
-  const HEAD = '#version 300 es\nprecision highp float;\n', vec4 = (n = 1) => ({ value: new Float32Array(4 * n), type: 'vec4<f32>', ...(n > 1 && { size: n }) });
-  const shared = new P.UniformGroup({ uView: vec4(), uTime: { value: 0, type: 'f32' }, uSky: vec4(4), uBeam: vec4(), uRush: vec4(), uCoves: vec4(3), uIsles: vec4(8) }), U = shared.uniforms; // uBeam: side, strength; uRush: where the rapids are, how strong now
-  const [CELL, WW, WH] = [10, 384, 256], torn = new Float32Array(WW * WH), wakes = new Uint8Array(WW * WH), WAKE = new P.BufferImageSource({ resource: wakes, width: WW, height: WH, format: 'r8unorm', scaleMode: 'linear', addressMode: 'repeat', alphaMode: 'no-premultiply-alpha' }); // for each 10 px of water, how broken it is. shortcut: it repeats after 3840 px, make WW larger for wider windows
-  const NOISE = `uniform vec4 uView, uBeam, uRush, uSky[4]; uniform float uTime; uniform sampler2D uWake;
-    float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return abs(fract((p.x + p.y) * p.x * 7.13) * 2.0 - 1.0); }
-    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
+  const shared = new P.UniformGroup({ uView: vec4(), uTime: f32(), uSky: vec4(4), uBeam: vec4(), uRush: vec4(), uCoves: vec4(3), uIsles: vec4(8) }), U = shared.uniforms; // uBeam: side, strength; uRush: where the rapids are, how strong now
+  const [CELL, WW, WH] = [10, 384, 256], torn = new Float32Array(WW * WH), wakes = new Uint8Array(WW * WH), WAKE = map(wakes, WW, WH, 'r8unorm', 'linear', 'repeat'); // for each 10 px of water, how broken it is. shortcut: it repeats after 3840 px, make WW larger for wider windows
+  const NOISE = `${COMMON} uniform vec4 uBeam, uRush, uSky[4]; uniform sampler2D uWake;
     float zig(float v) { return abs(fract(v) * 2.0 - 1.0) * 2.0 - 1.0; }
     float broken(vec2 p) { return texture(uWake, p / vec2(${WW * CELL}.0, ${WH * CELL}.0)).r; }`;
-  const quad = new P.Geometry({ attributes: { aAt: { buffer: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), format: 'float32x2' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
-  const mesh = (size, more, body) => new P.Shader({ glProgram: P.GlProgram.from({
-    vertex: `${HEAD}in vec2 aAt; out vec2 vAt; uniform vec4 uView; uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix; void main() { vAt = aAt; gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aAt * ${size}, 1.0)).xy, 0.0, 1.0); }`,
-    fragment: `${HEAD}in vec2 vAt; out vec4 color; ${NOISE} ${more} void main() { ${body} }` }), resources: { shared, uWake: WAKE } });
+  const mesh = (size, more, body) => new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; uniform vec4 uView; ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * ${size}); }`,
+    `in vec2 vAt; out vec4 color; ${NOISE} ${more} void main() { ${body} }`), resources: { shared, uWake: WAKE } });
   const water = new P.Mesh({ geometry: quad, shader: mesh('uView.zw', land.wet, `
     vec2 p = uView.xy + vAt * uView.zw, s = p - uView.xy * 0.86, D = vec2(0.788, 0.616); float t = uTime, torn = broken(p); vec2 shore = wet(p); // s: the sky is far away, so it stays while you swim
     float gust = noise(p / vec2(210.0, 120.0) + vec2(-t * 0.10, t * 0.03)), saw = zig(p.y / 27.0 + 0.7 * noise(vec2(p.x / 240.0 - t * 0.12, p.y / 130.0))); s.x += saw * (4.0 + 11.0 * gust * gust + 30.0 * torn);
@@ -54,10 +46,10 @@ if (new URLSearchParams(location.search).get('pet') === 'koi') (async () => {
     float line = smoothstep(1.5, 0.4, abs(d + 15.0 + 5.0 * noise(p / 60.0))) + 0.6 * smoothstep(1.4, 0.4, abs(d + 32.0 + 16.0 * noise(p / 80.0))) + 0.7 * smoothstep(1.6, 0.4, abs(d - 15.0 - 5.0 * sin(t * 0.8 + p.x / 90.0))); c = mix(c, d < 0.0 ? uSky[2].rgb : vec3(0.92, 0.98, 0.95), clamp(line, 0.0, 1.0) * (d < 0.0 ? 0.34 : 0.6) * smoothstep(0.30, 0.55, noise(p / 45.0 + 11.0)));
     color = vec4(c * (0.975 + 0.05 * hash(floor(p))), 1.0);`) });
   // what stands in the water, seen in it: upside down, torn into zigzags the further from its foot
-  const mirror = new P.Shader({ glProgram: P.GlProgram.from({
-    vertex: `${HEAD}in vec2 aAt; in vec2 aPic; in vec4 aBox; out vec2 vPic, vAt; out vec4 vBox; uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix; uniform vec4 uView; void main() { vPic = aPic; vBox = aBox; vec2 q = (uWorldTransformMatrix * uTransformMatrix * vec3(aAt, 1.0)).xy; vAt = q + uView.xy; gl_Position = vec4((uProjectionMatrix * vec3(q, 1.0)).xy, 0.0, 1.0); }`,
-    fragment: `${HEAD}in vec2 vPic, vAt; in vec4 vBox; out vec4 color; uniform sampler2D uArt; ${NOISE} void main() { float v = vPic.y, saw = zig(vAt.y / 15.0 + 1.4 * noise(vec2(vAt.x / 80.0, vAt.y / 30.0 - uTime * 0.5))), u = vPic.x + saw * (0.012 + 0.075 * v + 0.5 * broken(vAt)); if (u < 0.0 || u > 1.0) discard;
-      vec4 c = texture(uArt, vBox.xy + vBox.zw * vec2(u, 1.0 - v)); c.rgb = mix(c.rgb, uSky[2].rgb * c.a, 0.42); color = c * 0.62 * (1.0 - v) * (0.55 + 0.45 * smoothstep(0.36, 0.56, noise(vec2(vAt.x / 90.0, vAt.y / 5.0 - uTime * 0.7)))); }` }), resources: { shared, uWake: WAKE, uArt: SHEET.source } });
+  const mirror = new P.Shader({ glProgram: program(
+    `in vec2 aAt; in vec2 aPic; in vec4 aBox; out vec2 vPic, vAt; out vec4 vBox; uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix; uniform vec4 uView; void main() { vPic = aPic; vBox = aBox; vec2 q = (uWorldTransformMatrix * uTransformMatrix * vec3(aAt, 1.0)).xy; vAt = q + uView.xy; gl_Position = vec4((uProjectionMatrix * vec3(q, 1.0)).xy, 0.0, 1.0); }`,
+    `in vec2 vPic, vAt; in vec4 vBox; out vec4 color; uniform sampler2D uArt; ${NOISE} void main() { float v = vPic.y, saw = zig(vAt.y / 15.0 + 1.4 * noise(vec2(vAt.x / 80.0, vAt.y / 30.0 - uTime * 0.5))), u = vPic.x + saw * (0.012 + 0.075 * v + 0.5 * broken(vAt)); if (u < 0.0 || u > 1.0) discard;
+      vec4 c = texture(uArt, vBox.xy + vBox.zw * vec2(u, 1.0 - v)); c.rgb = mix(c.rgb, uSky[2].rgb * c.a, 0.42); color = c * 0.62 * (1.0 - v) * (0.55 + 0.45 * smoothstep(0.36, 0.56, noise(vec2(vAt.x / 90.0, vAt.y / 5.0 - uTime * 0.7)))); }`), resources: { shared, uWake: WAKE, uArt: SHEET.source } });
   const seen = (k, w, h, flip) => { const [x, y, W, H] = box[k], { width: A, height: B } = SHEET.source, one = [x / A, y / B, W / A, H / B], a = flip ? 1 : 0; return new P.Mesh({ geometry: new P.Geometry({ attributes: { aAt: { buffer: new Float32Array([-w / 2, 0, w / 2, 0, w / 2, h, -w / 2, h]), format: 'float32x2' }, aPic: { buffer: new Float32Array([a, 0, 1 - a, 0, 1 - a, 1, a, 1]), format: 'float32x2' }, aBox: { buffer: new Float32Array([...one, ...one, ...one, ...one]), format: 'float32x4' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) }), shader: mirror }); };
   const FALL = { w: 98, h: 318 }, pour = mesh(`vec2(${FALL.w}.0, ${FALL.h}.0)`, '', `float x = vAt.x * ${FALL.w}.0, y = vAt.y * ${FALL.h}.0, n = noise(vec2(x / 6.0 + 1.5 * noise(vec2(x / 14.0, y / 70.0)), y / 78.0 - uTime * 3.4)), m = noise(vec2(x / 3.0, y / 30.0 - uTime * 5.2)), a = smoothstep(0.0, 0.16, vAt.x) * smoothstep(1.0, 0.84, vAt.x) * smoothstep(0.0, 0.05, vAt.y); vec3 c = mix(vec3(0.52, 0.72, 0.86), vec3(0.97, 0.985, 0.96), smoothstep(0.30, 0.62, n)); a *= 0.35 + 0.55 * max(smoothstep(0.5, 0.7, n), smoothstep(0.6, 0.8, m)); color = vec4(mix(c, uSky[1].rgb, 0.18 + 0.3 * uSky[2].a), 1.0) * a;`);
 
@@ -66,24 +58,22 @@ if (new URLSearchParams(location.search).get('pet') === 'koi') (async () => {
   const SCALE_ = pic(40, 40, (c) => { glow(c, 20, 20, 20, 20, '255,232,150', 0.9); shape(c, 'M12 15Q20 9 28 15 29 26 20 31 11 26 12 15Z', '#e8b84a', '#9c6514', 1.4); shape(c, 'M15 16Q20 12 24 15L18 26Q14 22 15 16Z', '#fff0b8'); });
   const GRAIN = (() => { const cv = document.createElement('canvas'), n = cv.width = cv.height = 256, c = cv.getContext('2d'), d = c.createImageData(n, n), r = random(12); for (let i = 0; i < n * n; i++) { const v = 255 - 26 * r() * r() - (r() < 0.02 ? 16 : 0); d.data.set([v, v, v - 2, 255], i * 4); } c.putImageData(d, 0, 0); return new P.TilingSprite({ texture: P.Texture.from(cv), width: 1, height: 1, blendMode: 'multiply' }); })();
 
-  const SAVED = 'cursor-Koi', STEP = 640, cam = { x: 0, y: 0 }, v = [0, 0], bed = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: 1 });
-  window.Scene = class {
+  const SAVED = 'cursor-Koi', STEP = 640, bed = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: 1 });
+  window.Scene = class extends Stage.Play {
     constructor() {
-      const layer = (sorted) => new P.Container({ sortableChildren: !!sorted }), r = random(3); Object.assign(this, { made: new Map(), shown: '', t: 0, times: [], since: 0, last: 0, coarse: 0, rings: [], marks: [], stirred: 0, eased: null, mirrors: layer(), under: layer(), water: layer(true), stand: layer(true), high: layer(), light: layer(), waves: new P.Graphics(), ink: new P.Graphics(), hero: null });
+      super();
+      const layer = (sorted) => new P.Container({ sortableChildren: !!sorted }), r = random(3); Object.assign(this, { made: new Map(), rings: [], marks: [], stirred: 0, eased: null, mirrors: layer(), under: layer(), water: layer(true), stand: layer(true), high: layer(), light: layer(), waves: new P.Graphics(), ink: new P.Graphics(), hero: null });
       this.sky = new P.Sprite(bed); this.shoal = Array.from({ length: 14 }, (_, i) => ({ u: i * 0.618 % 1, v: 0.1 + 0.8 * ((i + 0.5) / 14), s: 0.66 + r() * 0.2, p: r() * 20, pace: 0.8 + r() * 0.4, off: 0, o: this.fish(i % 4 === 2 ? 1 : 0) })); for (const f of this.shoal) this.under.addChild(f.o);
       this.adrift = Array.from({ length: 11 }, (_, i) => { const w = 20 + r() * 14, o = this.water.addChild(put(ART.leaf, w, w * 0.8, { zIndex: 12 })); return { u: r(), v: 0.08 + 0.84 * r(), p: r() * 20, o }; });
       this.lights = Array.from({ length: 9 }, (_, i) => { const o = this.water.addChild(new P.Sprite({ texture: ART.lantern, anchor: { x: 0.5, y: 0.92 }, width: 30, height: 62, zIndex: 13, visible: false })); return { u: (i + r() * 0.6) / 9, v: 0.12 + 0.76 * mod(i * 0.618, 1), p: r() * 20, o }; });
-      this.begin(); app.stage.addChild(this.sky, this.mirrors, this.under, this.water, this.waves, this.stand, this.light, this.high, GRAIN); this.resize(); for (const s of [SHEET, ...known.values()]) app.renderer.texture.initSource(s.source);
+      this.begin(); app.stage.addChild(this.sky, this.mirrors, this.under, this.water, this.waves, this.stand, this.light, this.high, GRAIN); this.resize(); app.renderer.texture.initSource(SHEET.source); send();
     }
-    get cam() { return cam; }
-    get roams() { return true; }
     get area() { return this.quest.phase === 'dragon' ? { top: 60, bottom: this.h - 60 } : land.area(cam, this.h, typeof pet === 'undefined' ? { x: cam.x + this.w / 2 } : pet); }
     ring(x, y) { this.ripple(x + cam.x, y + cam.y, 46); this.tear(x + cam.x, y + cam.y, 46, 0.7); }
     ripple(x, y, size) { if (land.inside(x, y) > 0) { this.rings.push([x, y, 0, size, Math.random() * 9]); if (this.rings.length > 34) this.rings.shift(); } }
-    resize() { this.w = innerWidth; this.h = innerHeight; app.renderer.resize(this.w, this.h, this.coarse ? 1 : sharp()); bed.resize(this.w, this.h, [1, 0.65, 0.45][this.coarse]); this.sky.setSize(this.w, this.h); GRAIN.setSize(this.w, this.h); this.shown = ''; }
-    pan(dt, x, y, on) { // as in scene.js
-      const pull = (p, lo, hi) => { const u = clamp((p - lo) / (hi - lo)) * 2 - 1, k = clamp((abs(u) - 0.42) / 0.5); return Math.sign(u) * k * k * (3 - 2 * k); }, k = ease(on ? 5 : 9, dt), go = on ? [pull(x, 0, this.w) * 640, pull(y, 60, this.h - 130) * 520] : [0, 0];
-      v[0] += (go[0] - v[0]) * k; v[1] += (go[1] - v[1]) * k; if (hypot(...v) < 2) v[0] = v[1] = 0; cam.x += v[0] * dt; cam.y += v[1] * dt; land.bound(cam, this.w, this.h, dt); return hypot(...v) > 12;
+    resize() { super.resize(); bed.resize(this.w, this.h, [1, 0.65, 0.45][this.coarse]); this.sky.setSize(this.w, this.h); GRAIN.setSize(this.w, this.h); }
+    pan(dt, x, y, on) {
+      this.steer(dt, x, y, on); cam.x += v[0] * dt; cam.y += v[1] * dt; land.bound(cam, this.w, this.h, dt); return hypot(...v) > 12;
     }
 
     // ---- what lies along the stream
@@ -133,7 +123,7 @@ if (new URLSearchParams(location.search).get('pet') === 'koi') (async () => {
     // ---- the game and what it is drawn with
     begin() {
       const over = (x, y) => [...this.made.values()].some((list) => list.some((s) => (s.pad && hypot(s.x - x, (s.mid - y) * 1.3) < 46 * s.pad + 24) || (s.texture === ART.bridge && abs(s.x - x) < 300 && y < s.foot && y > s.foot - 170))) || this.quest.buds.some((b) => hypot(b.x - x, (b.y - y) * 1.3) < 66);
-      const q = this.quest = new Climb(land.marksIn(-7800, -900, 8000, 900, 0), land, over), add = (to, texture, w, h, more) => to.addChild(put(texture, w, h, more)); try { q.restore(JSON.parse(localStorage.getItem(SAVED)) || []); } catch {} this.saved = q.count; document.getElementById('goal').hidden = false; cam.x = q.start.x - innerWidth / 2; cam.y = q.start.y - innerHeight / 2;
+      const q = this.quest = new Climb(land.marksIn(-7800, -900, 8000, 900, 0), land, over), add = (to, texture, w, h, more) => to.addChild(put(texture, w, h, more)); this.recall(q); cam.x = q.start.x - innerWidth / 2; cam.y = q.start.y - innerHeight / 2;
       const draw = Koi.draw; Koi.draw = (c, p, look = {}) => draw(c, p, { ...look, wash: WASH, ...(look.coat ? {} : q.phase === 'free' ? { coat: 'gold' } : { gold: q.done.length / 7 }) });
       const swimmer = (x, y, s) => { const f = { x, y, s, p: Math.random() * 20, o: this.fish() }; this.under.addChild(f.o); return f; }; this.fry = q.fry.map(({ x, y }) => swimmer(x, y, 0.4)); this.hooked = swimmer(q.caught.x, q.caught.y, 0.8);
       this.logs = q.logs.map(([x, y], i) => add(this.water, ART.logs, 138, 74, { x, y, zIndex: 11, rotation: [0.5, -0.35, 0.1, -0.7][i % 4] })); this.crumbs = Array.from({ length: 10 }, () => add(this.water, CRUMB, 22, 20, { zIndex: 12, visible: false })); this.scale = add(this.stand, SCALE_, 42, 42, { zIndex: q.pearl.y + 60 });
@@ -153,7 +143,7 @@ if (new URLSearchParams(location.search).get('pet') === 'koi') (async () => {
       pet.area = this.area; this.weather(t, dt); this.float(t, dt, pet); this.climb(t, dt, pet); this.sway(t, dt, pet); this.lines(dt, t);
       const src = this.hero.texture.source; if (src.pixelWidth !== cv.width) src.resize(cv.width, cv.height, 1); src.update(); this.hero.width = this.hero.height = 240; this.hero.position.set(pet.x, pet.y);
       const x = cam.x + w / 2; U.uTime = t % 3600; U.uView.set([cam.x, cam.y, w, h]); U.uCoves.fill(0); for (let i = 0; i < 3; i++) U.uCoves[i * 4 + 1] = 1; land.coves(x).forEach((c, i) => U.uCoves.set(c, i * 4)); U.uIsles.fill(0); land.islesAt(x).sort((a, b) => abs(a.x - x) - abs(b.x - x)).slice(0, 8).forEach((e, i) => U.uIsles.set([e.x, e.off, e.rx, e.ry], i * 4)); const R = this.marks.find((m) => m.kind === 'rapids'); U.uRush.set([R ? R.x : 1e6, R ? 0.35 + 0.65 * q.rush : 0, 0, 0]); shared.update();
-      for (const o of [this.mirrors, this.under, this.water, this.waves, this.stand, this.high]) o.position.set(-cam.x, -cam.y); GRAIN.tilePosition.set(-cam.x, -cam.y); app.renderer.render({ container: water, target: bed, clear: true }); app.render(); this.watch();
+      for (const o of [this.mirrors, this.under, this.water, this.waves, this.stand, this.high]) o.position.set(-cam.x, -cam.y); GRAIN.tilePosition.set(-cam.x, -cam.y); app.renderer.render({ container: water, target: bed, clear: true }); this.show();
     }
     tear(x, y, size, k) { // breaks the sky in the water round a place
       const r = size / CELL, X = x / CELL - 0.5, Y = y / CELL - 0.5; for (let j = floor(Y - r); j <= Y + r + 1; j++) for (let i = floor(X - r); i <= X + r + 1; i++) { const d = hypot(i - X, j - Y) / r; if (d < 1) { const at = mod(j, WH) * WW + mod(i, WW); torn[at] = min(1, torn[at] + k * (1 - d * d)); } }
@@ -203,18 +193,12 @@ if (new URLSearchParams(location.search).get('pet') === 'koi') (async () => {
       this.dragon.visible = this.wyrm.visible = dragon; if (dragon) this.soar(t, dt, pet, min(1, 0.25 + age / 2.2)); else this.dragon.body = null;
       const spots = dragon ? [[pet.x, pet.y + 60, 520, 0.3]] : [], lamps = max(this.dark, 0.45 * this.rain); if (lamps > 0.05) { for (const list of this.made.values()) for (const o of list) if (o.lamp) spots.push([o.lamp[0], o.lamp[1], o.lamp[2], 0.62 * lamps]); if (this.dark > 0.3) for (const p of this.lights) spots.push([p.o.x, p.o.y - 26, 150, 0.62 * p.o.alpha]); }
       this.glows.forEach((o, i) => { const s = spots[i]; o.visible = !!s; if (s) { o.position.set(s[0] - cam.x, s[1] - cam.y); o.width = o.height = s[2]; o.alpha = s[3] * (0.8 + 0.08 * sin(t * 5 + i)); } });
-      const show = (id, text) => { const e = document.getElementById(id); if (e.textContent !== text) e.textContent = text; return e; }; show('goal', q.says).classList.toggle('seen', !q.says); const to = q.guide(cam, w, h), e = document.getElementById('guide'); e.hidden = !to; if (to) { show('guide-text', to.text); e.style.transform = `translate(${to.x}px, ${to.y}px) translate(-50%, -50%)`; e.lastElementChild.hidden = to.angle === null; e.lastElementChild.style.rotate = `${to.angle}rad`; }
-      if (q.count !== this.saved) { this.saved = q.count; try { if (q.count < q.total) localStorage.setItem(SAVED, JSON.stringify(q.names)); else localStorage.removeItem(SAVED); } catch {} }
+      this.report(q);
     }
     soar(t, dt, pet, grown) {
       const o = this.dragon, { c, k, W, H } = o, y = pet.y + 56, body = o.body ||= new Dragon(pet.x, y, PI); body.move(pet.x, y, pet.yaw, dt); // so that its head, high up, is where the pointer leads
       const [a, b] = [0, 1].map((i) => { const v = body.links.map((p) => p[i]); return ((min(...v) + max(...v)) / 2 - v[0]) * grown * (i ? Koi.SE : 1); }); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); c.translate(W / 2 - a, H / 2 - b + 30); body.draw(c, t, grown); c.globalCompositeOperation = 'source-atop'; c.setTransform(k, 0, 0, k, 0, 0); for (let y = 0; y < H; y += 220) for (let x = 0; x < W; x += 220) c.drawImage(WASH, x, y); c.globalCompositeOperation = 'source-over'; o.position.set(pet.x + a, y + b - 30); this.wyrm.position.set(o.x, o.y + 190); o.texture.source.update(); this.tear(pet.x, pet.y + 130, 60, dt);
     }
-    watch() { // too slow, by the middle one of many frames: less sharp
-      const now = performance.now(), real = (now - (this.last || now)) / 1000; this.last = now; if (++this.t === 4) { this.open = true; document.getElementById('cover').classList.add('gone'); } if (this.t < 5) return; this.times.push(real); this.since += real; if (this.since < 2 || this.times.length < 3) return;
-      const mid = this.times.sort((a, b) => a - b)[this.times.length >> 1]; document.getElementById('fps').textContent = `${Math.round(1 / mid)} fps`; this.times = []; this.since = 0; if (mid > 1 / 42 && this.coarse < 2) { this.coarse++; this.resize(); }
-    }
   };
-  document.addEventListener('visibilitychange', () => { if (typeof scene !== 'undefined') Object.assign(scene, { t: 5, times: [], since: 0, last: 0 }); });
-  const main = document.createElement('script'); main.src = '../main.js'; document.body.append(main);
+  Stage.start();
 })();

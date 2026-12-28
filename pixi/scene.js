@@ -1,12 +1,12 @@
 /* The Play view drawn by the graphics card, with PixiJS. The lands come from worlds.js, most pictures from ../scene.js; ../main.js runs the page as ever.
    Back to front: the painted ground with moving water, then all the grass at once, then every thing and animal, with the grass that grows before its feet once more over them, then clouds and light. */
-if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchParams(location.search).get('pet'))) (async () => { // those have pond.js, sky.js, sea.js, snow.js and sand.js
+(async () => {
   'use strict';
   const P = PIXI, { sin, cos, min, max, floor, hypot, abs, PI } = Math, { CHUNK, sails, duck, sprite, glow, oval, shape, clump, drawClumps, random } = Scene.parts;
-  const wanted = new URLSearchParams(location.search).get('pet'), kind = { sheep: 'Sheep' }[wanted] || 'Shiba'; // as main.js reads it
+  const { area, program, quad, cam, v, vec4, f32, COMMON, PLACE, clamp, mod, sharp } = Stage, { grass: chosen, name: kind } = PETS[petName], turf = Looks.grass[chosen]; // two lands are drawn here: the garden and the meadow
   // 2D canvases here only make pictures for WebGL. Kept in ordinary memory they are sent straight over; otherwise each is first fetched back, a visible hitch
   const plain = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, o) { return plain.call(this, kind, kind === '2d' ? { ...o, willReadFrequently: true } : o); };
-  const clamp = (v) => min(1, max(0, v)), mod = (a, n) => ((a % n) + n) % n, seen = new WeakMap();
+  const seen = new WeakMap();
   // all pictures share a few large sheets: changing textures or shaders between things is what costs the most
   const SHEET = 2048, sheets = [], flora = []; // flora: one sheet for clumps and flowers only
   function tex(cv, into = sheets) {
@@ -19,43 +19,28 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
   const sized = (w, h) => { const c = document.createElement('canvas').getContext('2d'), k = sharp(); c.canvas.width = w * k; c.canvas.height = h * k; c.scale(k, k); return c; };
   const pic = (w, h, paint, into) => tex(sprite(w, h, paint).cv, into);
 
-  const app = new P.Application(), sharp = () => min(devicePixelRatio || 1, 2);
-  try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias: false, /* the grass costs three times as much with it, and softens its own edges */ preference: 'webgl', autoStart: false, background: '#2c4b20' }); } catch { location.replace('../index.html' + location.search); return; } // no WebGL: the canvas version
-  app.canvas.id = 'stage'; document.getElementById('scene').append(app.canvas);
+  const { app } = await Stage.open({ background: PETS[petName].ui.cover, antialias: false }); // the grass costs three times as much with it, and softens its own edges
 
   const land = Lands[kind](), PAL = land.pal, vec = (a) => `vec3(${a.map((v) => v.toFixed(3))})`, num = (v) => v.toFixed(3);
 
   // ---- shaders. Positions are in the world, in CSS pixels
   // uView: corner, size. uHero: place, speed, wading. uPonds: middle, phase; their shore is the line of the painted pond (or: middle of rapids). uRings: middle, age 0..1, size
   // wet(): how deep into the water a place is, in pixels
-  const NOISE = `
-    // hash: there and back, as a jump from 1 to 0 would let a rounding error show as a hard edge
-    uniform vec4 uView; uniform vec4 uHero; uniform vec4 uPonds[3]; uniform vec4 uRings[8]; uniform float uTime; uniform float uNight; uniform vec4 uLamps[12];
-    float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return abs(fract((p.x + p.y) * p.x * 7.13) * 2.0 - 1.0); }
-    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
+  const OWN = `
+    uniform vec4 uHero; uniform vec4 uPonds[3]; uniform vec4 uRings[8]; uniform float uNight; uniform vec4 uLamps[12];
     vec2 seat(vec2 i) { return vec2(hash(i), hash(i + 19.7)); }
     float net(vec2 p, float t) { vec2 i = floor(p), f = fract(p); float a = 8.0, b = 8.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y), s = seat(i + g), q = g + 0.5 + 0.42 * sin(t + 6.283 * s) - f; float d = dot(q, q); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return smoothstep(0.34, 0.0, sqrt(b) - sqrt(a)); }
     float shore(vec4 m, vec2 p) { vec2 q = (p - m.xy) / vec2(270.0, 122.0); float a = atan(q.y, q.x + 1e-5); return length(q) / (1.0 + 0.11 * sin(3.0 * a + m.z) + 0.06 * sin(5.0 * a + 2.0)); }
     float wet(vec2 p) { return (0.985 - min(shore(uPonds[0], p), min(shore(uPonds[1], p), shore(uPonds[2], p)))) * 122.0; }
-    ${land.grow}`;
-  // The Shiba's garden is drawn with wax crayons (wax), the meadow of the sheep blade by blade. Clouds pass over both: every blade or stroke takes the light that falls on its root, so the edge of a shadow is made of blades.
+    ${land.grow}`, NOISE = COMMON + OWN;
   // Light, wind, height and where grass grows are the same for all blades of a spot, so they are worked out once a frame in a small picture, `lay`: r light, g gust, b height, a grows. It reaches PAD beyond the view
-  const wax = kind === 'Shiba', PAD = 80, LAY = `uniform sampler2D uLay; vec4 lay(vec2 p) { return textureLod(uLay, (p - uView.xy + ${PAD}.0) / (uView.zw + ${2 * PAD}.0), 0.0); }
-    uniform sampler2D uCast; vec4 thrown(vec2 p) { return textureLod(uCast, (p - uView.xy + ${PAD}.0) / (uView.zw + ${2 * PAD}.0), 0.0); }`; // uCast: r shadows of what stands here, g and b grass trodden down to the right and to the left
-  const LIGHT = `float light(vec2 p) { // clouds: a few wide shadows that all drift one way, whole inside, a little frayed at the rim
-      vec2 q = p - vec2(uTime * 26.0, uTime * 6.0); q += (vec2(noise(q / 420.0), noise(q / 420.0 + 9.1)) - 0.5) * 170.0;
-      float n = noise(q / vec2(640.0, 350.0) + 7.3) * 0.74 + noise(q / vec2(300.0, 170.0) + 3.1) * 0.2 + noise(q / vec2(130.0, 80.0)) * 0.06; return smoothstep(0.38, 0.6, n); }`;
-  // four crayons for the grass, from shade to sun; green(): how far a colour of the painted ground is grass, which they then cover
-  const CRAYONS = `vec3 crayon(float L) { return L < 0.25 ? vec3(0.09, 0.40, 0.23) : L < 0.5 ? vec3(0.24, 0.57, 0.27) : L < 0.75 ? vec3(0.53, 0.73, 0.31) : vec3(0.88, 0.86, 0.42); } float green(vec3 c) { return smoothstep(0.1, 0.24, (c.g - max(c.r * 0.93, c.b)) / (c.g + 0.01)); }
-    float paper(vec2 p) { return noise(p * 0.5) * 0.6 + noise(p * 1.25) * 0.4; }`;
-  const HEAD = '#version 300 es\nprecision highp float;\n', PLACE = 'uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix; vec4 place(vec2 p) { return vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(p, 1.0)).xy, 0.0, 1.0); }';
-  const shared = new P.UniformGroup({ uView: { value: new Float32Array(4), type: 'vec4<f32>' }, uHero: { value: new Float32Array(4), type: 'vec4<f32>' }, uPonds: { value: new Float32Array(12), type: 'vec4<f32>', size: 3 }, uRings: { value: new Float32Array(32), type: 'vec4<f32>', size: 8 }, uTime: { value: 0, type: 'f32' }, uNight: { value: 0, type: 'f32' }, uLamps: { value: new Float32Array(48), type: 'vec4<f32>', size: 12 } }), U = shared.uniforms;
-  const program = (vertex, fragment) => P.GlProgram.from({ vertex: HEAD + vertex, fragment: HEAD + fragment });
+  const PAD = 80, LAY = `vec4 lay(vec2 p) { return textureLod(uLay, (p - uView.xy + ${PAD}.0) / (uView.zw + ${2 * PAD}.0), 0.0); }
+    vec4 thrown(vec2 p) { return textureLod(uCast, (p - uView.xy + ${PAD}.0) / (uView.zw + ${2 * PAD}.0), 0.0); }`; // uCast: r shadows of what stands here, g and b grass trodden down to the right and to the left
+  const shared = new P.UniformGroup({ uView: vec4(), uHero: vec4(), uPonds: vec4(3), uRings: vec4(8), uTime: f32(), uNight: f32(), uLamps: vec4(12) }), U = shared.uniforms;
 
   const ground = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: sharp() });
-  const quad = new P.Geometry({ attributes: { aAt: { buffer: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), format: 'float32x2' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
   const [lie, thrown] = [0, 1].map(() => P.RenderTexture.create({ width: innerWidth + 2 * PAD, height: innerHeight + 2 * PAD, resolution: 0.25 }));
-  const screen = (body, blend) => { const m = new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; ${NOISE} ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * uView.zw); }`, `in vec2 vAt; out vec4 color; uniform sampler2D uGround; ${NOISE} ${LAY} ${wax ? CRAYONS : ''} void main() { vec2 p = uView.xy + vAt * uView.zw; ${body} }`), resources: { shared, uGround: ground.source, uLay: lie.source, uCast: thrown.source } }) }); if (blend) m.blendMode = blend; return m; };
+  const screen = (body, blend) => area({ body, blend, more: `${OWN} ${LAY} ${turf.more}`, shared, textures: { uGround: ground.source, uLay: lie.source, uCast: thrown.source } });
 
   const floorLayer = screen(`
     float deep = wet(p), in_ = smoothstep(0.0, 6.7, deep); vec2 at = vAt; vec3 c;
@@ -70,55 +55,25 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       for (int i = 0; i < 8; i++) { vec4 r = uRings[i]; if (r.w > 0.0) c += in_ * vec3(0.85, 0.97, 0.9) * 0.5 * (1.0 - r.z) * smoothstep(3.2 - 1.8 * r.z, 0.0, abs(length((p - r.xy) * vec2(1.0, ${num(1 / 0.42)})) - r.w * (0.2 + r.z))); }
       c += vec3(0.8, 0.95, 0.85) * 0.3 * smoothstep(3.7, 0.0, abs(deep - 5.5 - 1.5 * sin(t * 1.3 + p.x * 0.05)));
     } else c = texture(uGround, at).rgb;
-    vec4 m = lay(p); m.r *= 1.0 - 0.85 * thrown(p).r; ${wax ? 'c = mix(c, crayon(m.r * 0.66), green(c) * (1.0 - in_));' : 'c = mix(c, mix(vec3(0.07, 0.2, 0.07), vec3(0.42, 0.55, 0.2), m.r), 0.6 * m.a * (1.0 - in_)); c *= mix(mix(vec3(0.58, 0.68, 0.72), vec3(1.1, 1.08, 0.95), m.r), vec3(1.0), in_ * 0.6);'} color = vec4(c, 1.0);`);
-  const shadeLayer = screen(`float dim = ${wax ? 0.45 : 0.75} * (1.0 - lay(p).r), v = length((vAt - 0.5) * vec2(1.0, 0.85)); color = vec4(mix(${land.left ? 'vec3(1.0, 0.97, 0.88)' : 'vec3(1.0, 0.99, 0.94)'}, ${vec(land.dim)}, dim) * (1.0 - ${num(wax ? 0.12 : land.edge)} * smoothstep(0.42, 0.78, v)), 1.0);`, 'multiply');
+    vec4 m = lay(p); m.r *= 1.0 - 0.85 * thrown(p).r; ${turf.ground} color = vec4(c, 1.0);`);
+  const shadeLayer = screen(`float dim = ${turf.dim} * (1.0 - lay(p).r), v = length((vAt - 0.5) * vec2(1.0, 0.85)); color = vec4(mix(${land.left ? 'vec3(1.0, 0.97, 0.88)' : 'vec3(1.0, 0.99, 0.94)'}, ${vec(land.dim)}, dim) * (1.0 - ${num(turf.edge ?? land.edge)} * smoothstep(0.42, 0.78, v)), 1.0);`, 'multiply');
   const lightLayer = screen(`vec2 q = vAt * vec2(uView.z / uView.w, 1.0); float beams = smoothstep(0.45, 0.85, noise(vec2((q.x ${land.left ? '-' : '+'} q.y * 0.62) * 5.0 + uTime * 0.03, uTime * 0.05))); float sun = smoothstep(1.25, 0.0, distance(vAt, vec2(${land.left ? '-0.02' : '1.02'}, -0.08)));
-    float k = (0.1 * beams * smoothstep(1.0, 0.1, vAt.y) + 0.2 * sun * sun) * mix(0.3, 1.0, lay(p).r); color = vec4(${land.left ? 'vec3(1.0, 0.8, 0.44)' : 'vec3(1.0, 0.9, 0.58)'} * k * ${num(wax ? 0.45 : land.sun)}, 0.0);`, 'add');
-
-  // the garden is first painted as ever, on a page of its own, then drawn over in wax: everything shifts a little along the strokes, and the white of the paper shows in its pits. They lie in the world, not on the screen
-  const page = wax && P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: sharp() });
-  const drawing = wax && new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; ${NOISE} ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * uView.zw); }`, `in vec2 vAt; out vec4 color; uniform sampler2D uPage; ${NOISE} ${CRAYONS} void main() {
-    vec2 p = uView.xy + vAt * uView.zw, d = vec2(0.75, -0.66), n = vec2(0.66, 0.75), q = vec2(dot(p, d), dot(p, n)); float line = noise(q / vec2(30.0, 2.4)), wide = noise(q / vec2(46.0, 7.0) + 5.0), pits = paper(p);
-    vec3 c = texture(uPage, vAt + (d * (line - 0.5) * 3.6 + n * (noise(p / 7.0) - 0.5) * 2.0) / uView.zw).rgb; c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.14) * (0.9 + 0.13 * line + 0.1 * wide);
-    color = vec4(mix(c, vec3(0.99, 0.97, 0.89) * mix(vec3(1.0), vec3(0.36, 0.42, 0.6), uNight), 0.75 * smoothstep(0.25, 0.14, pits + 0.16 * (line - 0.5))), 1.0); }`), resources: { shared, uPage: page.source } }) });
+    float k = (0.1 * beams * smoothstep(1.0, 0.1, vAt.y) + 0.2 * sun * sun) * mix(0.3, 1.0, lay(p).r); color = vec4(${land.left ? 'vec3(1.0, 0.8, 0.44)' : 'vec3(1.0, 0.9, 0.58)'} * k * ${num(turf.sun ?? land.sun)}, 0.0);`, 'add');
 
   // the night at the end of a game: it takes the colour out of everything but what stands in the light. uLamps: foot, reach, strength
   const nightLayer = () => screen(`float k = 0.0; for (int i = 0; i < 12; i++) { vec4 m = uLamps[i]; if (m.w > 0.0) { float d = max(0.0, 1.0 - length((p - m.xy) * vec2(1.0, 1.35)) / m.z); k += m.w * d * d * (3.0 - 2.0 * d); } }
     color = vec4(mix(vec3(1.0), mix(${kind === 'Shiba' ? 'vec3(0.42, 0.49, 0.75)' : 'vec3(0.29, 0.37, 0.63)'}, vec3(1.0, 0.93, 0.78), 1.0 - exp(-1.7 * k)), uNight), 1.0);`, 'multiply');
 
   // grass: one field that wraps round with the camera
-  // the meadow's: thin, long and bent each its own way, one colour from root to tip or nearly so
-  const layer = new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; ${NOISE} ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * (uView.zw + ${2 * PAD}.0)); }`, `in vec2 vAt; out vec4 color; ${NOISE} ${LIGHT}
+  const layer = new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: program(`in vec2 aAt; out vec2 vAt; ${NOISE} ${PLACE} void main() { vAt = aAt; gl_Position = place(aAt * (uView.zw + ${2 * PAD}.0)); }`, `in vec2 vAt; out vec4 color; ${NOISE} ${Looks.CLOUDS}
     void main() { vec2 p = uView.xy - ${PAD}.0 + vAt * (uView.zw + ${2 * PAD}.0); color = vec4(light(p), noise(p / vec2(230.0, 120.0) + vec2(uTime * 0.62, uTime * 0.12)), noise(p / vec2(120.0, 62.0)) * 0.6 + noise(p / vec2(31.0, 17.0)) * 0.4, grow(p, 0.5)); }`), resources: { shared } }) }); layer.blendMode = 'none';
-  // the garden's: thick strokes that lean one way, planted in their middle. Where the ground is not grass (fallen petals, light of a lamp) they take its colour
-  const grassProgram = wax ? program(`
-    in vec3 aBlade; in vec4 aSeat; out vec4 vColor; out vec4 vAt; uniform sampler2D uGround; uniform vec2 uSpan; ${NOISE} ${LAY} ${CRAYONS} ${PLACE}
-    void main() {
-      vec4 r = fract(aSeat.zwzw * vec4(17.3, 23.9, 41.7, 61.1)); vec2 p = aSeat.xy * uSpan; p += uSpan * floor((uView.xy + uView.zw * 0.5 - p) / uSpan + 0.5);
-      vec4 m = lay(p), s = thrown(p); m.r *= 1.0 - 0.85 * s.r; float u = aBlade.y - 0.5, trod = min(1.0, s.g + s.b), size = (30.0 + 26.0 * r.z) * smoothstep(0.3, 0.7, m.a) * (1.0 - 0.3 * trod);
-      vec2 q = (p - uHero.xy) * vec2(1.0, 2.2); float near = smoothstep(58.0, 14.0, length(q)) * smoothstep(20.0, 260.0, uHero.z);
-      float a = 0.85 + (r.w - 0.5) * 0.75 + (noise(p / 260.0) - 0.5) * 0.7 - 0.22 * m.g * m.g + 0.05 * sin(uTime * 2.2 + r.y * 6.3) * m.g + mix((s.g - s.b) * 0.6, (q.x < 0.0 ? -1.0 : 1.0) * 0.6, near);
-      vec2 d = vec2(sin(a), -cos(a)), at = p + d * u * size + vec2(-d.y, d.x) * (aBlade.x * (2.0 + 1.1 * r.x) + (r.x - 0.5) * size * 0.5 * (u * u * 4.0 - 0.5));
-      vec3 g = textureLod(uGround, (p - uView.xy) / uView.zw, 0.0).rgb; float L = clamp(m.r * 0.56 + 0.07 + m.r * (noise(p / vec2(210.0, 120.0) + 40.0) - 0.42) * 0.75 + (r.y - 0.5) * 0.24, 0.0, 1.0);
-      vColor = vec4(mix(g * 1.12, crayon(L), green(g)) * (0.95 + 0.1 * r.z), r.w * 40.0); vAt = vec4(aBlade.xy, at); gl_Position = size < 8.0 ? vec4(2.0, 2.0, 0.0, 1.0) : place(at);
-    }`, `in vec4 vColor; in vec4 vAt; out vec4 color; ${NOISE} ${CRAYONS} void main() { float end = 1.0 - abs(vAt.y * 2.0 - 1.0), k = smoothstep(0.24, 0.42, paper(vAt.zw) * 0.7 + noise(vec2(vAt.x * 2.5 + vColor.a, vAt.y * 5.0)) * 0.4) * smoothstep(1.0, 0.6, abs(vAt.x)) * smoothstep(0.0, 0.16, end); color = vec4(vColor.rgb, 1.0) * k * 0.94; }`) : program(`
-    in vec3 aBlade; in vec4 aSeat; out vec4 vColor; out vec2 vEdge; uniform vec2 uSpan; ${NOISE} ${LAY} ${PLACE}
-    void main() {
-      vec4 r = fract(aSeat.zwzw * vec4(17.3, 23.9, 41.7, 61.1) + aBlade.z * vec4(0.37, 0.61, 0.23, 0.79)); // this blade's own numbers
-      vec2 p = aSeat.xy * uSpan; p += uSpan * floor((uView.xy + uView.zw * 0.5 - p) / uSpan + 0.5) + (r.xy - 0.5) * vec2(17.0, 9.0);
-      vec4 m = lay(p), s = thrown(p); m.r *= 1.0 - 0.85 * s.r; float up = aBlade.y, trod = min(1.0, s.g + s.b), tall = (10.0 + 10.0 * r.z + 9.0 * m.b) * m.a, gust = m.g;
-      vec2 q = (p - uHero.xy) * vec2(1.0, 2.2); float near = smoothstep(58.0, 14.0, length(q)) * mix(0.25, 1.0, smoothstep(20.0, 260.0, uHero.z));
-      float lean = (r.w - 0.5) * 1.15 + 0.3 - 1.05 * gust * gust + (0.05 + 0.16 * gust) * sin(uTime * mix(2.4, 4.6, r.x) + r.y * 6.3) + mix((s.g - s.b) * 1.25, (q.x < 0.0 ? -1.0 : 1.0) * 1.1, near); tall *= 1.0 - 0.42 * max(near, trod);
-      float a = lean * (0.45 + 0.55 * up) + (r.x - 0.5) * 0.7 * up; vec2 at = p + vec2(aBlade.x + sin(a) * tall * up, -cos(a) * tall * up);
-      float L = clamp(m.r * 0.9 + 0.1 + (m.b - 0.5) * 0.34 + (r.y - 0.5) * 0.26 + 0.1 * gust * up, 0.0, 1.0); vec3 c = L < 0.5 ? mix(${vec([0.05, 0.19, 0.075])}, ${vec([0.21, 0.43, 0.13])}, L * 2.0) : mix(${vec([0.21, 0.43, 0.13])}, ${vec([0.64, 0.73, 0.34])}, L * 2.0 - 1.0);
-      vColor = vec4(c * mix(0.8, 1.1, up) * (0.92 + 0.16 * r.z), 1.0); vEdge = vec2(aBlade.x, 0.85 - 0.6 * up * up); gl_Position = tall < 2.5 ? vec4(2.0, 2.0, 0.0, 1.0) : place(at);
-    }`, 'in vec4 vColor; in vec2 vEdge; out vec4 color; void main() { color = vColor * clamp(vEdge.y + 0.5 - abs(vEdge.x), 0.0, 1.0); }');
-  const feet = land.feet && !wax; // grass drawn once more before the feet; in a drawing the animal lies on top
+  const grassProgram = program(...turf.shaders({ NOISE, LAY: `uniform sampler2D uLay, uCast; ${LAY}`, PLACE }));
+  const feet = land.feet && turf.feet; // grass drawn once more before the feet
   const own = new P.UniformGroup({ uSpan: { value: new Float32Array(2), type: 'vec2<f32>' } }); let grass = null, field = null;
   function sow(room) { // further tufts first, so that the nearer ones cover them
     const X = innerWidth + 160, Y = innerHeight + 120, n = floor(X * Y / room), r = random(5), seat = new Float32Array(n * 4), blades = [], index = []; own.uniforms.uSpan.set([X, Y]); own.update();
     for (let i = 0; i < n; i++) seat.set([r(), i / n, r(), (r() - 0.5) * 0.5], i * 4);
-    for (let b = 0; b < (wax ? 1 : 3); b++) { const k = blades.length / 3; /* the foot is always covered */ for (const u of wax ? [0, 0.5, 1] : [0.2, 0.6, 1]) { const w = wax ? 1 : 1 - 0.35 * u; blades.push(-w, u, b, w, u, b); } index.push(k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 5, k + 2, k + 5, k + 4); }
+    for (let b = 0; b < turf.blades; b++) { const k = blades.length / 3; /* the foot is always covered */ for (const u of turf.joints) { const w = 1 - turf.narrow * u; blades.push(-w, u, b, w, u, b); } index.push(k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 5, k + 2, k + 5, k + 4); }
     const tufts = (seat, n) => new P.Geometry({ attributes: { aBlade: { buffer: new Float32Array(blades), format: 'float32x3' }, aSeat: { buffer: seat, format: 'float32x4', instance: true } }, indexBuffer: new Uint32Array(index), instanceCount: n });
     const order = seat.slice(); for (let i = n - 1; i > 0; i--) { const j = floor(r() * (i + 1)) * 4, k = i * 4, q = order.slice(k, k + 4); order.copyWithin(k, j, j + 4); order.set(q, j); } // in any order, like fur: in rows, the seam where the field wraps round would show
     grass = tufts(order, n); field = { X, Y, n, seat, tufts };
@@ -140,7 +95,7 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
   const SAILART = sprite(270, 270, (c) => { c.translate(135, 135); c.scale(1 / 0.94, 1); c.translate(1, 186); sails(c, 0); }).cv, SAILS = tex(SAILART), DUCK = pic(56, 40, (c) => { c.translate(26, 26); duck(c, 0, 0, 1, 0); }), WADE = pic(110, 44, (c) => { glow(c, 55, 22, 46, 14, '66,128,118', 0.95); c.strokeStyle = 'rgba(228,246,226,.6)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(55, 19, 30, 9, 0, 0.1, PI - 0.1); c.stroke(); });
   const SHADE = pic(64, 64, (c) => glow(c, 32, 32, 32, 32, '6,18,4', 0.7));
   // the shadow of a picture: its own outline, small, laid over to the side away from the sun
-  const outlines = new Map(), outline = (cv) => { if (!outlines.has(cv)) { const c = document.createElement('canvas').getContext('2d'); c.canvas.width = Math.ceil(cv.width / 3); c.canvas.height = Math.ceil(cv.height / 3); c.drawImage(cv, 0, 0, c.canvas.width, c.canvas.height); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#f00'; c.fillRect(0, 0, 999, 999); outlines.set(cv, P.Texture.from(c.canvas)); } return outlines.get(cv); };
+  const outlines = new Map(), outline = (cv) => { if (!outlines.has(cv)) outlines.set(cv, P.Texture.from(Looks.outline(cv, cv.width / 3, cv.height / 3, '#f00'))); return outlines.get(cv); };
   const LAID = new P.Matrix(1, 0, land.left ? -0.92 : 0.92, -0.38, 0, 0), TREAD = pic(64, 64, (c) => { glow(c, 32, 32, 32, 32, '255,255,255', 1); glow(c, 32, 32, 26, 26, '255,255,255', 1); });
   const PUFF = pic(64, 64, (c) => glow(c, 32, 32, 32, 32, '236,252,248', 0.8));
 
@@ -165,11 +120,11 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
     painter.onerror = () => { painter = null; for (const q of land.chunks.values()) q.asked = false; }; // then it is painted here, as slowly as that may be
   } catch { painter = null; }
 
-  const SAVED = `cursor-${kind}`; // what has been brought home, till all of it is
-  const world = land, cam = { x: 0, y: 0 }, v = [0, 0];
-  window.Scene = class {
+  const world = land;
+  window.Scene = class extends Stage.Play {
     constructor() {
-      this.tiles = new P.Container(); this.stand = new P.Container({ sortableChildren: true }); this.under = new P.Container(); this.bed = new P.Container(); this.bed.addChild(this.tiles, this.under); this.made = new Map(); this.shown = ''; this.marks = []; this.t = 0; this.wet = 0; this.cast = new P.Container(); this.trail = []; this.trod = [0, 0]; this.bits = []; this.rings = []; this.times = []; this.since = 0; this.coarse = 0;
+      super();
+      this.tiles = new P.Container(); this.stand = new P.Container({ sortableChildren: true }); this.under = new P.Container(); this.bed = new P.Container(); this.bed.addChild(this.tiles, this.under); this.made = new Map(); this.marks = []; this.wet = 0; this.cast = new P.Container(); this.trail = []; this.trod = [0, 0]; this.bits = []; this.rings = [];
       const air = this.air = new P.Container(), r = random(3), { kind: drift, n, motes = 0 } = land.drift; this.seeds = Array.from({ length: n + motes }, (_, i) => { const what = i < n ? drift : 'seed'; const s = new P.Sprite({ texture: what === 'seed' ? SEED : PETAL, anchor: 0.5 }); s.k = [r(), r(), 0.6 + r() * 0.8]; s.width = s.height = (what === 'seed' ? 5 : 8) * s.k[2]; s.alpha = 0.75; s.size = s.scale.y; s.leafy = what !== 'seed'; air.addChild(s); return s; });
       this.flies = Array.from({ length: land.butterflies || 0 }, (_, i) => { const o = new P.Container(); for (const s of [1, -1]) { const g = new P.Sprite({ texture: WING[i % 3], anchor: { x: 0, y: 0.5 }, width: 12, height: 15 }); g.side = s * g.scale.x; o.addChild(g); } air.addChild(o); return o; });
       this.hero = new P.Container(); this.skin = null; this.wade = new P.Sprite({ texture: WADE, anchor: 0.5, width: 110, height: 44 }); this.hero.addChild(this.wade); this.bare = 0; this.stand.addChild(this.hero);
@@ -185,8 +140,8 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       }
       if (kind === 'Shiba') this.pack();
       if (this.quest) {
-        this.night = nightLayer(); this.glowing = Array.from({ length: 46 }, () => new P.Sprite({ texture: GLOW, anchor: 0.5, blendMode: 'add' })); document.getElementById('goal').hidden = false;
-        try { this.quest.restore(JSON.parse(localStorage.getItem(SAVED)) || []); } catch {} this.saved = this.quest.count; // storage may be shut, or hold something else
+        this.night = nightLayer(); this.glowing = Array.from({ length: 46 }, () => new P.Sprite({ texture: GLOW, anchor: 0.5, blendMode: 'add' }));
+        this.recall(this.quest);
       }
       app.stage.addChild(floorLayer, this.stand, shadeLayer, lightLayer, air); if (this.quest) app.stage.addChild(this.night, ...this.glowing, ...(this.door ? [this.door] : [])); this.resize();
     }
@@ -194,20 +149,18 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       const o = new P.Container(), one = () => new P.Sprite({ texture: tex(land.frames()[0]), anchor: { x: 0.5, y: 66 / 150 }, width: 210, height: 150 }), mix = (a, b) => Math.round(a + (b - a) * near); o.dark = one(); o.dark.tint = 0x052a30; o.dark.alpha = 0.34; o.fall = 10 + 34 * near; o.skin = one(); o.skin.tint = (mix(205, 255) << 16) | (mix(190, 235) << 8) | mix(180, 220); o.skin.alpha = mix(66, 90) / 100; o.addChild(o.dark, o.skin);
       o.wear = (cv) => { o.skin.texture = o.dark.texture = tex(cv); const a = o.rotation, x = o.fall * 0.45 / abs(o.scale.x), y = o.fall / o.scale.y; o.dark.position.set((x * cos(a) + y * sin(a)) * Math.sign(o.scale.x), y * cos(a) - x * sin(a)); }; return o;
     }
-    get cam() { return cam; }
-    get roams() { return true; }
+    get ready() { return this.painted && this.t > 2; }
     get area() { return land.area(cam, this.h, typeof pet === 'undefined' ? { x: this.w / 2 } : pet); }
     ring(x, y) { this.ripple(x + cam.x, y + cam.y, 46); }
     ripple(x, y, size) { if (this.marks.some((m) => m.water && m.water(x, y))) { this.rings.push([x, y, 0, size]); if (this.rings.length > 8) this.rings.shift(); } }
     resize() {
-      this.w = innerWidth; this.h = innerHeight; const k = this.coarse ? 1 : sharp(); app.renderer.resize(this.w, this.h, k); ground.resize(this.w, this.h, this.coarse ? 1 : k); if (wax) page.resize(this.w, this.h, k);
-      if (this.field) { this.field.destroy(); grass.destroy(true); } for (const o of [lie, thrown]) o.resize(this.w + 2 * PAD, this.h + 2 * PAD, 0.25); sow((this.coarse > 1 ? 3 : 1) * (wax ? 62 : 52));
-      this.field = new P.Mesh({ geometry: grass, shader: new P.Shader({ glProgram: grassProgram, resources: { shared, own, uLay: lie.source, uCast: thrown.source, ...(wax && { uGround: ground.source }) } }) }); app.stage.addChildAt(this.field, 1);
+      super.resize(); ground.resize(this.w, this.h, this.coarse ? 1 : sharp());
+      if (this.field) { this.field.destroy(); grass.destroy(true); } for (const o of [lie, thrown]) o.resize(this.w + 2 * PAD, this.h + 2 * PAD, 0.25); sow((this.coarse > 1 ? 3 : 1) * turf.room);
+      this.field = new P.Mesh({ geometry: grass, shader: new P.Shader({ glProgram: grassProgram, resources: { shared, own, uLay: lie.source, uCast: thrown.source, uGround: ground.source } }) }); app.stage.addChildAt(this.field, 1);
       for (const m of this.fronts || []) { m.geometry.destroy(true); m.destroy(); } this.fronts = feet ? [96, 2400].map((most) => { const m = new P.Mesh({ geometry: field.tufts(new Float32Array(most * 4), 1), shader: this.field.shader }); m.most = most; this.stand.addChild(m); return m; }) : []; this.shown = '';
     }
-    pan(dt, x, y, on) { // as in the canvas version
-      const pull = (p, lo, hi) => { const u = clamp((p - lo) / (hi - lo)) * 2 - 1, k = clamp((abs(u) - 0.42) / 0.5); return Math.sign(u) * k * k * (3 - 2 * k); }, k = 1 - Math.exp(-(on ? 5 : 9) * dt), go = on ? [pull(x, 0, this.w) * 640, pull(y, 60, this.h - 130) * 520] : [0, 0];
-      v[0] += (go[0] - v[0]) * k; v[1] += (go[1] - v[1]) * k; if (hypot(...v) < 2) v[0] = v[1] = 0; cam.x += v[0] * dt; cam.y += v[1] * dt; land.bound(cam, this.w, this.h, dt); this.load(); return hypot(...v) > 12;
+    pan(dt, x, y, on) {
+      this.steer(dt, x, y, on); cam.x += v[0] * dt; cam.y += v[1] * dt; land.bound(cam, this.w, this.h, dt); this.load(); return hypot(...v) > 12;
     }
     load() {
       const range = (pad) => [floor((cam.x - pad) / CHUNK), max(land.top ?? -1e9, floor((cam.y - pad) / CHUNK)), floor((cam.x + this.w + pad) / CHUNK), floor((cam.y + this.h + pad) / CHUNK)], { chunks, chunk, marksIn } = world; let spare = 1;
@@ -215,7 +168,7 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       const ask = (x, y) => { const q = chunk(x, y); if (q.tile || q.asked) return; if (painter) { q.asked = true; painter.postMessage([x, y]); } else if (spare) { spare = 0; world.paint(q); q.cv.remove?.(); lay(q, q.cv); } };
       for (let k = this.open ? 1 : 99; k && arrived.length; k--) { const [x, y, bitmap] = arrived.shift(), q = chunks.get(`${x},${y}`); if (q && !q.tile) lay(q, bitmap); else bitmap.close(); }
       const [x0, y0, x1, y1] = range(0), [a, b, c, d] = range(CHUNK * 0.8); let bare = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { ask(x, y); if (!chunk(x, y).tile) bare++; } for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) ask(x, y);
-      if (!this.open && !bare && this.t > 2) { this.open = true; document.getElementById('cover').classList.add('gone'); }
+      this.painted ||= !bare;
       const now = [a, b, c, d].join(); if (now === this.shown) { const [e, f, g, h] = range(CHUNK * 1.7); for (let y = f; y <= h; y++) for (let x = e; x <= g; x++) if (!chunks.has(`${x},${y}`)) { chunk(x, y); return; } return; } this.shown = now; // meanwhile, lay out what comes next, one square a frame
       for (const [key, q] of chunks) if (q.cx < a - 1 || q.cx > c + 1 || q.cy < b - 1 || q.cy > d + 1) { if (q.tile) { q.tile.destroy({ texture: true, textureSource: true }); q.cv.close?.(); } chunks.delete(key); }
       const from = []; for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) from.push(chunk(x, y)); this.marks = marksIn(cam.x, cam.y, cam.x + this.w, cam.y + this.h, 960); from.push(...this.marks);
@@ -283,7 +236,7 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       this.flies.forEach((o, i) => { const q = t * 0.2 + i * 9; o.position.set(mod(i * 317 + 260 * sin(q * 1.3 + i) - cam.x, w + 80) - 40, mod(i * 211 + 170 * sin(q * 1.9) + 9 * sin(t * 3.1 + i) - cam.y, h + 80) - 40); o.visible = o.y + cam.y > 120; for (const g of o.children) g.scale.x = g.side * (0.25 + 0.75 * abs(sin(t * 9 + i))); });
 
       for (const s of [...sheets, ...flora]) if (s.fresh) { s.source.update(); s.fresh = false; }
-      this.tiles.position.set(-cam.x, -cam.y); this.field.position.set(-cam.x, -cam.y); this.flora.position.set(-cam.x, -cam.y); this.under.position.set(-cam.x, -cam.y); this.stand.position.set(-cam.x, -cam.y); app.renderer.render({ container: layer, target: lie, clear: true, clearColor: [0, 0, 0, 0] }); app.renderer.render({ container: this.cast, target: thrown, clear: true, clearColor: [0, 0, 0, 0] }); app.renderer.render({ container: this.bed, target: ground, clear: true, clearColor: land.base }); if (wax) { app.renderer.render({ container: app.stage, target: page, clear: true }); app.renderer.render({ container: drawing }); } else app.render(); this.watch();
+      this.tiles.position.set(-cam.x, -cam.y); this.field.position.set(-cam.x, -cam.y); this.flora.position.set(-cam.x, -cam.y); this.under.position.set(-cam.x, -cam.y); this.stand.position.set(-cam.x, -cam.y); app.renderer.render({ container: layer, target: lie, clear: true, clearColor: [0, 0, 0, 0] }); app.renderer.render({ container: this.cast, target: thrown, clear: true, clearColor: [0, 0, 0, 0] }); app.renderer.render({ container: this.bed, target: ground, clear: true, clearColor: land.base }); this.show();
     }
     lead(t, dt, pet, low, clear) { // the lost sheep, what there is to do, and the way
       const { quest: q, w, h } = this; q.update(dt, pet);
@@ -302,10 +255,8 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
         const a = t * (0.16 + i % 5 * 0.03) + i * 2.4, size = 30 + 16 * sin(t * 1.7 + i * 1.3); o.position.set(q.home.x - cam.x + (90 + i * 17) * sin(a), q.home.y - cam.y - 20 + (40 + i * 7) * cos(a * 1.3 + i) - 40); o.width = o.height = size; o.alpha = k * (0.55 + 0.45 * sin(t * 2.3 + i * 2)); });
     }
     tell(q) { // what there is to do, the way, the night at the end; and keep what has been done
-      const { w, h } = this, k = q.night, show = (id, text) => { const e = document.getElementById(id); if (e.textContent !== text) e.textContent = text; return e; }; this.night.visible = k > 0; U.uNight = k;
-      show('goal', q.says).classList.toggle('seen', !q.says); const to = q.guide(cam, w, h), e = document.getElementById('guide'); e.hidden = !to;
-      if (to) { show('guide-text', to.text); e.style.transform = `translate(${to.x}px, ${to.y}px) translate(-50%, -50%)`; e.lastElementChild.hidden = to.angle === null; e.lastElementChild.style.rotate = `${to.angle}rad`; }
-      if (q.count !== this.saved) { this.saved = q.count; try { if (q.count < q.total) localStorage.setItem(SAVED, JSON.stringify(q.names)); else localStorage.removeItem(SAVED); } catch {} }
+      const k = q.night; this.night.visible = k > 0; U.uNight = this.dark = k;
+      this.report(q);
       return k;
     }
     shine(lamps) { // [x, y, reach, strength]: the nearest to the middle of the screen light the night
@@ -353,15 +304,10 @@ if (!['koi', 'swallow', 'octopus', 'penguin', 'fennec'].includes(new URLSearchPa
       if (dark) this.shine(lamps);
       this.glowing.forEach((o, i) => { const s = spots[i]; o.visible = dark > 0 && !!s; if (!o.visible) return; o.position.set(s[0] - cam.x, s[1] - cam.y); o.width = o.height = s[2]; o.alpha = dark * s[3] * (0.93 + 0.07 * sin(t * 5 + i)); });
     }
-    watch() { // too slow, by the middle one of many frames: less sharp, then less grass
-      const now = performance.now(), real = (now - (this.last || now)) / 1000; this.last = now; if (++this.t < 5) return; this.times.push(real); this.since += real; if (this.since < 2 || this.times.length < 3) return;
-      const mid = this.times.sort((a, b) => a - b)[this.times.length >> 1]; this.fps = Math.round(1 / mid); document.getElementById('fps').textContent = `${this.fps} fps`; this.times = []; this.since = 0; if (mid > 1 / 42 && this.coarse < 2) { this.coarse++; this.resize(); }
-    }
   };
   // every picture is made now: one more later on would mean sending its whole sheet to the graphics card again, in the middle of a run
   for (let h = 9; h <= 57; h += 3) for (let tone = 0; tone < 6; tone++) for (const n of [0, 1]) painted(h, tone, n);
   const show = (q) => { for (const s of q.things) for (const cv of s.frames || s.parts) tex(cv); for (const b of q.blooms) { flower(b.art); if (kind === 'Sheep') tex(b.art); } }, [far, deep] = land.reach;
   for (const m of world.marksIn(650 - far, land.top ?? -deep, 650 + far, deep, 0)) show(m); for (let y = land.top ?? -1; y < 2; y++) for (let x = -2; x < 4; x++) show(world.chunk(x, y)); if (land.frames) land.frames().forEach((cv) => tex(cv));
-  document.addEventListener('visibilitychange', () => { if (typeof scene !== 'undefined') Object.assign(scene, { t: 0, times: [], since: 0, last: 0 }); });
-  const main = document.createElement('script'); main.src = '../main.js'; document.body.append(main);
+  Stage.start();
 })();

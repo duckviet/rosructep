@@ -1,6 +1,5 @@
-:root { color-scheme: light; --ground: #d8e3d2; --paper: #fffdf8; --ink: #2b1b14; --text: #4d5747; --line: #bccab4; --red: #b93a22; }
-html.koi { --ground: #c4dbe8; --paper: #f8f6ee; --ink: #1b2430; --text: #3a4d6b; --line: #93b4cf; --red: #c93a22; }
-html.sheep { --ground: #cfe2cc; --ink: #17240f; --text: #40543a; --line: #a5c4a1; --red: #2f5424; }
+/* the colours --ground, --ink and so on are set by pets.js */
+:root { color-scheme: light; }
 * { box-sizing: border-box; }
 html { background: var(--ground); }
 body { margin: 0; min-height: 100dvh; color: var(--ink); font: 500 17px/1.4 "Baloo 2", system-ui, sans-serif; overflow-x: clip; }
@@ -29,7 +28,7 @@ nav a[aria-current] { background: var(--paper); color: var(--ink); font-weight: 
 #over { z-index: 11; }
 #world { position: absolute; left: 0; top: 0; will-change: transform; }
 #scene #world canvas { position: absolute; inset: auto; }
-#hint { position: fixed; z-index: 13; left: 50%; bottom: 160px; translate: -50% 0; margin: 0; padding: 6px 16px; border-radius: 20px; background: #0f1f0acc; color: #dcefd6; font-size: 15px; white-space: nowrap; pointer-events: none; transition: opacity .8s; }
+#hint { position: fixed; z-index: 13; left: 50%; bottom: 160px; translate: -50% 0; margin: 0; padding: 6px 16px; border-radius: 20px; background: var(--goal); color: var(--goal-text); font-size: 15px; white-space: nowrap; pointer-events: none; transition: opacity .8s; }
 #hint.seen { opacity: 0; }
 #water i { position: absolute; inset: 0 0 0 -560px; background-size: 400px 290px; opacity: .38; animation: flow 13s linear infinite; }
 #water i + i { background-size: 560px 400px; background-position: 90px 130px; opacity: .24; animation: flow2 11s linear infinite; }
@@ -58,10 +57,6 @@ html.play body { display: flex; flex-direction: column; height: 100dvh; overflow
 #pet { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; }
 #ball { position: fixed; left: -8px; top: -8px; z-index: 12; width: 16px; height: 16px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at -25% 50%, #0000 52%, #fff 54% 64%, #0000 66%), radial-gradient(circle at 125% 50%, #0000 52%, #fff 54% 64%, #0000 66%), #c3d631; box-shadow: 0 0 0 2.5px var(--paper), 0 3px 5px 2px #28321e40; }
-html.swallow { --ground: #cfe6ee; --ink: #1d2c4c; --text: #42546f; --line: #8fb9cc; --red: #b8402a; }
-html.octopus { --ground: #a9dcd8; --ink: #0d2c3a; --text: #2c5562; --line: #7dbcbf; --red: #d4452c; }
-html.penguin { --ground: #cfdff2; --ink: #16213d; --text: #40527d; --line: #9db9e0; --red: #c9372b; }
-html.fennec { --ground: #f0c892; --ink: #3a2119; --text: #75503c; --line: #d59f6c; --red: #14807c; }
 html.swallow #ball { background: #c8432a; box-shadow: 0 0 0 2.5px var(--paper), 0 2px 5px 1px #1d2c4c55; }
 html.penguin #ball { background: radial-gradient(circle at 35% 30%, #fff, #a9c9f2 75%); box-shadow: 0 0 0 2.5px #26324f, 0 3px 6px 2px #26324f55; } /* a snowball */
 html.fennec #ball { background: radial-gradient(circle at 35% 30%, #e6fbf6, #3bb5b0 45%, #14716f 85%); box-shadow: 0 0 0 2.5px var(--paper), 0 3px 6px 2px #5a2a2255; } /* a drop of water */

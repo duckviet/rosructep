@@ -1,31 +1,22 @@
 /* The octopus's Play view: a sea that grows deeper and darker the further down you go. Reef, kelp, wreck, abyss; its own file, like sky.js.
    Back to front: the ground (a shader, at half size), what lies on it, what stands on it with the octopus in between, fish, the dark, all that shines, light. */
-if (new URLSearchParams(location.search).get('pet') === 'octopus') (async () => {
+(async () => {
   'use strict';
   const P = PIXI, { sin, cos, min, max, floor, hypot, abs, sqrt, exp, atan2, PI } = Math, TAU = PI * 2, { sprite, glow, oval, shape, random, noise, pick, film, seedOf } = Scene.parts;
-  const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mod = (a, n) => ((a % n) + n) % n, sharp = () => min(devicePixelRatio || 1, 2), ease = (rate, dt) => 1 - exp(-rate * dt), smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
-  const app = new P.Application();
-  try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias: true, preference: 'webgl', autoStart: false, background: '#15304f' }); } catch { location.replace('../index.html'); return; } // no WebGL: the canvas version, which has no octopus
-  app.canvas.id = 'stage'; document.getElementById('scene').append(app.canvas);
-  const all = [], known = new Map(), tex = (cv) => { if (!known.has(cv)) { const t = P.Texture.from(cv); known.set(cv, t); all.push(t); } return known.get(cv); };
+  const { area, cam, v, vec4, f32, clamp, mod, ease, sharp } = Stage, smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+  const { app } = await Stage.open({ background: '#15304f' });
+  const { tex, put, mid, send } = Stage.pictures();
   const pic = (w, h, paint, foot = h - 8) => { const s = sprite(w, h, (c) => { c.room = [w, h]; c.lineCap = c.lineJoin = 'round'; paint(c); }); return { t: tex(s.cv), cv: s.cv, w, h, foot }; }; // foot: how far down it touches the ground
-  const put = (q, k = 1, more = {}) => { const o = new P.Sprite({ texture: q.t, anchor: { x: 0.5, y: q.foot / q.h }, width: q.w * k, height: q.h * k, ...more }); o.sx = o.scale.x; o.sy = o.scale.y; return o; }, mid = (q, k = 1, more = {}) => put({ ...q, foot: q.h / 2 }, k, more);
 
   // ---- depths: where one ends and the next begins
   const EDGES = [1100, 2700, 4300], TOP = -620, FLOOR = 6150, tier = (y) => EDGES.filter((e) => y > e).length;
 
   // ---- the shaders
-  const HEAD = '#version 300 es\nprecision highp float;\n', LAMPS = 16, shared = new P.UniformGroup({ uView: { value: new Float32Array(4), type: 'vec4<f32>' }, uTime: { value: 0, type: 'f32' }, uDawn: { value: new Float32Array(4), type: 'vec4<f32>' }, uLamps: { value: new Float32Array(LAMPS * 4), type: 'vec4<f32>', size: LAMPS } }), U = shared.uniforms;
-  const quad = new P.Geometry({ attributes: { aAt: { buffer: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), format: 'float32x2' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
-  const screen = (body, blend, more = '') => { const m = new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: P.GlProgram.from({
-    vertex: `${HEAD}in vec2 aAt; out vec2 vAt; uniform vec4 uView; uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix; void main() { vAt = aAt; gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aAt * uView.zw, 1.0)).xy, 0.0, 1.0); }`,
-    fragment: `${HEAD}in vec2 vAt; out vec4 color; uniform vec4 uView; uniform float uTime; uniform vec4 uDawn; uniform vec4 uLamps[${LAMPS}];
-      float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return abs(fract((p.x + p.y) * p.x * 7.13) * 2.0 - 1.0); } // there and back, as in sky.js
-      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
+  const LAMPS = 16, shared = new P.UniformGroup({ uView: vec4(), uTime: f32(), uDawn: vec4(), uLamps: vec4(LAMPS) }), U = shared.uniforms;
+  const screen = (body, blend, more = '') => area({ body, blend, more: `uniform vec4 uDawn, uLamps[${LAMPS}]; 
       float rim(float y, float x) { return y + 150.0 * (noise(vec2(x / 330.0, y)) - 0.5) + 44.0 * (noise(vec2(x / 74.0, y + 9.0)) - 0.5) + 12.0 * noise(vec2(x / 17.0, y)); }
       vec3 depths(float y, vec3 a, vec3 b, vec3 c, vec3 d) { return mix(mix(mix(a, b, smoothstep(700.0, 1500.0, y)), c, smoothstep(2300.0, 3100.0, y)), d, smoothstep(3900.0, 4800.0, y)); }
-      ${more}
-      void main() { vec2 p = uView.xy + vAt * uView.zw; ${body} }` }), resources: { shared } }) }); if (blend) m.blendMode = blend; return m; };
+      ${more}`, shared });
   const ground = screen(`
     float e[3]; e[0] = rim(${EDGES[0]}.0, p.x); e[1] = rim(${EDGES[1]}.0, p.x); e[2] = rim(${EDGES[2]}.0, p.x);
     vec3 c = vec3(0.105, 0.225, 0.355); float gilt = 1.0; if (p.y > e[0]) { c = vec3(0.085, 0.235, 0.250); gilt = 0.62; } if (p.y > e[1]) { c = vec3(0.120, 0.175, 0.310); gilt = 0.42; } if (p.y > e[2]) { c = vec3(0.110, 0.100, 0.250); gilt = 0.16; }
@@ -152,25 +143,22 @@ if (new URLSearchParams(location.search).get('pet') === 'octopus') (async () => 
   }
 
   const CLOSE = [CORALS[1], CORALS[0], SHORT[0], CORALS[4], ROCK[0][2], CORALS[2]].map((q) => pic(q.w + 56, q.h + 56, (c) => { const s = document.createElement('canvas'), W = q.w + 56, H = q.h + 56; s.width = Math.ceil(W / 7); s.height = Math.ceil(H / 7); const d = s.getContext('2d'); d.imageSmoothingQuality = 'high'; d.drawImage(q.cv, 4, 4, q.w / 7, q.h / 7); c.imageSmoothingQuality = 'high'; c.drawImage(s, 0, 0, W, H); }));
-  const cam = { x: 0, y: 0 }, v = [0, 0], bed = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: 0.5 }), hue = (s) => { const [a, b, c] = s.split(','); return (a << 16) | (b << 8) | c; };
+  const bed = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: 0.5 }), hue = (s) => { const [a, b, c] = s.split(','); return (a << 16) | (b << 8) | c; };
   const WEAR = [Octopus.COATS.coral, Octopus.COATS.kelp, Octopus.COATS.wreck, Octopus.COATS.deep], REEFY = { skin: '#2c4f78', rim: '#0f2340', dark: '#1b3a5e', light: '#6890b4', under: '#dcc48a', cup: '#a08548', pink: '#7f8fae' }, VIOLET = Octopus.mixCoat(Octopus.COATS.deep, Octopus.COATS.coral, 0.15);
-  window.Scene = class {
+  window.Scene = class extends Stage.Play {
     constructor() {
-      const layer = (sorted) => new P.Container({ sortableChildren: !!sorted }); Object.assign(this, { flats: layer(), things: layer(true), swim: layer(), shine: layer(), over: layer(), front: layer(), air: layer(), made: new Map(), shown: '', t: 0, times: [], since: 0, coarse: 0, rings: [], specks: [], lamps: [], hero: null, pearls: [], halos: [], used: 0 });
+      super();
+      const layer = (sorted) => new P.Container({ sortableChildren: !!sorted }); Object.assign(this, { flats: layer(), things: layer(true), swim: layer(), shine: layer(), over: layer(), front: layer(), air: layer(), made: new Map(), rings: [], specks: [], lamps: [], hero: null, pearls: [], halos: [], used: 0 });
       this.sky = new P.Sprite(bed); this.shine.blendMode = 'add'; const r = random(4); this.whaleShade = mid(BLUR, 1.5, { tint: 0x0a2438, alpha: 0 });
       this.shoals = Array.from({ length: 4 }, (_, g) => { const n = 9 + g * 2; return { g, dir: g % 2 ? 1 : -1, u: r(), v: (g + 0.4) / 4, pace: 42 + 14 * g, fish: Array.from({ length: n }, (_, i) => { const o = mid(CLOWN[0], 0.9); this.swim.addChild(o); return { o, dx: (r() - 0.5) * 230, dy: (r() - 0.5) * 120, p: r() * 9, off: [0, 0] }; }) }; });
       this.motes = Array.from({ length: 60 }, () => { const o = put(MOTE, 0.4 + r() * 0.5, { alpha: 0.5 }); o.k = [r(), r(), 0.5 + r()]; this.air.addChild(o); return o; });
       this.close = Array.from({ length: 7 }, (_, i) => { const o = mid(CLOSE[i % CLOSE.length], 1.5 + r() * 0.7); o.k = [i / 7 + r() * 0.08, r()]; this.front.addChild(o); return o; });
-      this.begin(); app.stage.addChild(this.sky, this.flats, this.whaleShade, this.things, this.swim, dark, this.shine, this.over, this.front, rays, this.air, this.veil, this.end); this.resize(); for (const t of all) app.renderer.texture.initSource(t.source);
+      this.begin(); app.stage.addChild(this.sky, this.flats, this.whaleShade, this.things, this.swim, dark, this.shine, this.over, this.front, rays, this.air, this.veil, this.end); this.resize(); send();
     }
-    get cam() { return cam; }
-    get roams() { return true; }
-    get area() { return { top: 90, bottom: this.h - 130 }; }
     ring(x, y) { this.rings.push([x + cam.x, y + cam.y, 0]); }
-    resize() { this.w = innerWidth; this.h = innerHeight; app.renderer.resize(this.w, this.h, this.coarse ? 1 : sharp()); bed.resize(this.w, this.h, [0.6, 0.42, 0.3][this.coarse]); this.sky.setSize(this.w, this.h); this.shown = ''; }
-    pan(dt, x, y, on) { // as in scene.js
-      const q = this.quest, pull = (p, lo, hi) => { const u = clamp((p - lo) / (hi - lo)) * 2 - 1, k = clamp((abs(u) - 0.42) / 0.5); return Math.sign(u) * k * k * (3 - 2 * k); }, k = ease(on ? 5 : 9, dt), go = on && !q.riding && !q.inside ? [pull(x, 0, this.w) * 640, pull(y, 60, this.h - 130) * 540] : [0, 0];
-      v[0] += (go[0] - v[0]) * k; v[1] += (go[1] - v[1]) * k; if (hypot(...v) < 2) v[0] = v[1] = 0; if (q.riding) return false; if (['setting', 'dim', 'dawn'].includes(q.phase)) { const e = ease(1.6, dt); v[0] = v[1] = 0; cam.x += (AT.lamp.x - this.w / 2 - cam.x) * e; cam.y += (AT.lamp.y - 190 - this.h / 2 - cam.y) * e; return false; } cam.x = clamp(cam.x + v[0] * dt, -2600, 2600); cam.y = clamp(cam.y + v[1] * dt, TOP, FLOOR - this.h); return hypot(...v) > 12;
+    resize() { super.resize(); bed.resize(this.w, this.h, [0.6, 0.42, 0.3][this.coarse]); this.sky.setSize(this.w, this.h); }
+    pan(dt, x, y, on) {
+      const q = this.quest; this.steer(dt, x, y, on && !q.riding && !q.inside, 640, 540); if (q.riding) return false; if (['setting', 'dim', 'dawn'].includes(q.phase)) { const e = ease(1.6, dt); v[0] = v[1] = 0; cam.x += (AT.lamp.x - this.w / 2 - cam.x) * e; cam.y += (AT.lamp.y - 190 - this.h / 2 - cam.y) * e; return false; } cam.x = clamp(cam.x + v[0] * dt, -2600, 2600); cam.y = clamp(cam.y + v[1] * dt, TOP, FLOOR - this.h); return hypot(...v) > 12;
     }
     load() {
       const pad = 230, [a, b, c, d] = [floor((cam.x - pad) / CELL[0]), floor((cam.y - pad) / CELL[1]), floor((cam.x + this.w + pad) / CELL[0]), floor((cam.y + this.h + 470) / CELL[1])], now = [a, b, c, d].join(); if (now === this.shown) return; this.shown = now; const want = new Set(); for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) want.add(`${i},${j}`);
@@ -204,7 +192,7 @@ if (new URLSearchParams(location.search).get('pet') === 'octopus') (async () => 
       const x = cam.x + w / 2, y = cam.y + h / 2; U.uTime = t; U.uView.set([cam.x, cam.y, w, h]); U.uDawn.set([AT.lamp.x, AT.lamp.y - 300, q.phase === 'seek' || q.phase === 'setting' || q.phase === 'dim' ? -1 : 200 + 9000 * q.lit * q.lit, 0]); U.uLamps.fill(0); this.lamps.sort((a, b) => hypot(a[0] - x, a[1] - y) - a[2] - hypot(b[0] - x, b[1] - y) + b[2]).slice(0, LAMPS).forEach((l, i) => U.uLamps.set(l, i * 4)); shared.update();
       for (const o of this.close) { const [a, b] = o.k, W = w + 900, H = h * 1.7 + 500; o.position.set(mod(a * W - cam.x * 1.5, W) - 450, mod(b * H - cam.y * 1.5, H) - 250); const side = max(abs(o.x / w - 0.5) * 2, (o.y / h - 0.5) * 2), d = hypot(o.x - pet.x + cam.x, o.y - pet.y + cam.y); o.alpha = 0.96 * clamp((side - 0.72) / 0.2) * clamp((d - 270) / 160) * (q.riding ? 0 : 1); o.tint = [0xb9c0cf, 0x7fa39c, 0x6f80a8, 0x4a4a88][deep]; } // out of focus, at the rim only, never before the octopus
       const under = deep / 3; for (const o of this.motes) { const [a, b, k] = o.k, W = w + 40; o.position.set(mod(a * W + 14 * sin(t * 0.4 + b * 20) - cam.x * k, W) - 20, mod(b * (h + 40) + t * 9 * k - cam.y * k, h + 40) - 20); o.alpha = (0.35 + 0.4 * under) * (0.6 + 0.4 * sin(t + a * 30)); o.tint = deep > 2 ? 0x9fe8ff : 0xffd893; }
-      for (const o of [this.flats, this.things, this.swim, this.shine, this.over]) o.position.set(-cam.x, -cam.y); app.renderer.render({ container: this.end.visible ? evening : ground, target: bed, clear: true }); app.render(); this.watch();
+      for (const o of [this.flats, this.things, this.swim, this.shine, this.over]) o.position.set(-cam.x, -cam.y); app.renderer.render({ container: this.end.visible ? evening : ground, target: bed, clear: true }); this.show();
     }
     speck(texture, to, x, y, size, vx, vy, life, { alpha = 1, grow = 0, spin = 0, tint = 0xffffff, wob = false } = {}) { const o = to.addChild(mid(texture, size, { tint, alpha: 0 })); if (to === this.shine) o.blendMode = 'add'; this.specks.push({ o, x, y, vx, vy, life, u: 0, alpha, grow, spin, wob }); }
     bubble(x, y, n = 1) { for (let i = 0; i < n; i++) this.speck(BUBBLE, this.over, x + (Math.random() - 0.5) * 30, y, 0.4 + Math.random() * 0.8, 0, -50 - Math.random() * 60, 1.6 + Math.random(), { wob: true, alpha: 0.9 }); }
@@ -216,7 +204,7 @@ if (new URLSearchParams(location.search).get('pet') === 'octopus') (async () => 
       const u = mod(t / 70 + 0.55, 1), g = clamp(min(u * 9, (0.3 - u) * 9)); this.whaleShade.visible = g > 0 && cam.y < 2600 && !this.quest.riding; if (this.whaleShade.visible) { this.whaleShade.alpha = 0.3 * g; this.whaleShade.rotation = PI / 2 + 0.12 * sin(t * 0.4); this.whaleShade.position.set(w * (u / 0.3 * 1.8 - 0.4), h * 0.4 + 60 * sin(t * 0.2)); } // something big passes overhead
     }
     begin() { // the game and what it is drawn with
-      const q = this.quest = new Lamp(HOME, AT), stand = (g, k, at, z = 0) => { const o = put(g, k); o.position.set(at.x, at.y); o.zIndex = at.y + z; this.things.addChild(o); if (![SHIP.hold, CHEST[0], STONE, TOWER[1]].includes(g)) this.flats.addChild(shadow(g, k, at.x, at.y)); return o; }; try { q.restore(JSON.parse(localStorage.getItem('cursor-Octopus')) || []); } catch {} this.saved = q.count; document.getElementById('goal').hidden = false;
+      const q = this.quest = new Lamp(HOME, AT), stand = (g, k, at, z = 0) => { const o = put(g, k); o.position.set(at.x, at.y); o.zIndex = at.y + z; this.things.addChild(o); if (![SHIP.hold, CHEST[0], STONE, TOWER[1]].includes(g)) this.flats.addChild(shadow(g, k, at.x, at.y)); return o; }; this.recall(q);
       this.caves = AT.caves.map((c) => stand(CAVES[tier(c.y - Y0)], 0.9, c, 26));
       this.clam = empty(); this.clam.position.set(AT.clam.x, AT.clam.y - 24); this.clam.zIndex = AT.clam.y - 20; this.things.addChild(this.clam); this.stones = q.stones.map((s) => stand(STONE, 1, s)); this.wedge = put(STONE, 0.9); this.over.addChild(this.wedge); this.wedge.visible = false;
       this.anemone = stand(BIG, 1.05, AT.reef, -10); this.clowns = Array.from({ length: 6 }, () => { const o = mid(CLOWN[0], 1); this.swim.addChild(o); return { o, x: AT.reef.x, y: AT.reef.y }; });
@@ -232,8 +220,7 @@ if (new URLSearchParams(location.search).get('pet') === 'octopus') (async () => 
     }
     play(t, dt, pet, push) {
       const { quest: q, w, h, ink } = this, has = (k) => q.has(k), bob = (n) => 6 * sin(t * 0.9 + n), n = q.held.length, seen = (o, R) => abs(o.x - cam.x - w / 2) < w / 2 + R && abs(o.y - cam.y - h / 2) < h / 2 + R;
-      const show = (id, text) => { const e = document.getElementById(id); if (e.textContent !== text) e.textContent = text; return e; }; show('goal', q.says).classList.toggle('seen', !q.says); const to = q.guide(cam, w, h), e = document.getElementById('guide'); e.hidden = !to; if (to) { show('guide-text', to.text); e.style.transform = `translate(${to.x}px, ${to.y}px) translate(-50%, -50%)`; e.lastElementChild.style.rotate = `${to.angle}rad`; }
-      if (q.count !== this.saved) { this.saved = q.count; try { if (q.count < q.total) localStorage.setItem('cursor-Octopus', JSON.stringify(q.names)); else localStorage.removeItem('cursor-Octopus'); } catch {} }
+      this.report(q);
       for (const b of q.bursts.splice(0)) { if (b.kind === 'pearl') { for (let i = 0; i < 22; i++) this.speck(MOTE, this.shine, b.x, b.y - 20, 2.4, 170 * cos(i * 0.286) * (0.5 + Math.random()), 130 * sin(i * 0.286) * (0.5 + Math.random()), 1.3, { tint: 0xffe9b0 }); this.bubble(b.x, b.y, 6); } else if (b.kind === 'bubbles') this.bubble(b.x, b.y - 20, 12); else if (b.kind === 'leaves') for (let i = 0; i < 10; i++) this.speck(LEAF, this.over, b.x, b.y - 20, 0.9, (Math.random() - 0.5) * 260, (Math.random() - 0.5) * 200, 1.6, { spin: 5 }); else for (let i = 0; i < 16; i++) this.speck(PUFF, this.over, b.x + (Math.random() - 0.5) * 30, b.y - 8, 0.9, (Math.random() - 0.5) * 170, (Math.random() - 0.5) * 120, 2.6, { tint: 0x1d1536, alpha: 0.62, grow: 1.5 }); }
       if (pet.action === 'sleep' ? Math.random() < dt : Math.random() < dt * 0.35) this.bubble(pet.x + 10, pet.y - 26); if (Math.random() < dt * 0.8) this.bubble(cam.x + Math.random() * w, cam.y + h * (0.3 + Math.random() * 0.6), 3);
 
@@ -287,11 +274,6 @@ if (new URLSearchParams(location.search).get('pet') === 'octopus') (async () => 
       for (const d of end.drops) d.visible = false; leap(end.calf, end.deeper, 2.3, 0.42, 520, line[1], 7); const [x, y, a] = leap(end.whale, end.deep, 0.3, 1.05, 900, line[0], 0); end.me.visible = end.whale.visible; end.me.setSize(118 * K, 100 * K); const [mx, my] = [70, -96]; end.me.position.set(x + (mx * cos(a) - my * sin(a)) * K * 1.05, y + (mx * sin(a) + my * cos(a)) * K * 1.05); end.me.rotation = a * 0.7; end.me.texture = end.octo[floor(T0 * 9 + 24) % 12];
       end.birds.forEach((o, i) => { o.position.set(w * (0.08 + T0 * 0.085) - i * 90 * K, h * 0.2 + i * 46 * K + 18 * sin(T0 * 1.6 + i)); o.texture = end.bird[floor(t * 22 + i * 5) % 16]; });
     }
-    watch() { // too slow, by the middle one of many frames: less sharp
-      const now = performance.now(), real = (now - (this.last || now)) / 1000; this.last = now; if (++this.t === 4) { this.open = true; document.getElementById('cover').classList.add('gone'); } if (this.t < 5) return; this.times.push(real); this.since += real; if (this.since < 2 || this.times.length < 3) return;
-      const mid = this.times.sort((a, b) => a - b)[this.times.length >> 1]; document.getElementById('fps').textContent = `${Math.round(1 / mid)} fps`; this.times = []; this.since = 0; if (mid > 1 / 42 && this.coarse < 2) { this.coarse++; this.resize(); }
-    }
   };
-  document.addEventListener('visibilitychange', () => { if (typeof scene !== 'undefined') Object.assign(scene, { t: 5, times: [], since: 0, last: 0 }); });
-  const main = document.createElement('script'); main.src = '../main.js'; document.body.append(main);
+  Stage.start();
 })();

@@ -1,15 +1,12 @@
 /* The swallow's Play view: wide fields under a wide sky, the snow half gone, printed in few flat colours on rough paper. Its two signs: where the bird flies low the snow melts in strokes behind it, and the five wires along the way are a stave, which sounds when it is brushed and on which a swallow sits down for every place that wakes.
    Seen from the side: y = 0 is the horizon, below it the fields come nearer, above it is sky.
    Back to front: sky, clouds, mountains and fields (drawn at less than full size), what stands on the fields, the game, the swallow, the paper. */
-if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => {
+(async () => {
   'use strict';
   const P = PIXI, { sin, cos, min, max, floor, hypot, abs, sqrt, exp, atan2, PI } = Math, TAU = PI * 2, { sprite, glow, oval, shape, random, noise, pick, seedOf } = Scene.parts;
-  const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mod = (a, n) => ((a % n) + n) % n, sharp = () => min(devicePixelRatio || 1, 2), ease = (rate, dt) => 1 - exp(-rate * dt), rnd = (a) => (Math.random() - 0.5) * 2 * a;
-  const app = new P.Application();
-  try { await app.init({ width: innerWidth, height: innerHeight, resolution: sharp(), autoDensity: true, antialias: true, preference: 'webgl', autoStart: false, background: '#2e8fc0' }); } catch { location.replace('../index.html'); return; } // no WebGL: the canvas version, which has no swallow
-  app.canvas.id = 'stage'; document.getElementById('scene').append(app.canvas);
-  const art = new Image(); await new Promise((done, fail) => { const s = document.createElement('script'); s.src = 'sky-art.js'; s.onload = done; s.onerror = fail; document.head.append(s); }); art.src = SkyArt.src; await art.decode();
-  const all = [], known = new Map(), tex = (cv) => { if (!known.has(cv)) { const t = P.Texture.from(cv); known.set(cv, t); all.push(t); } return known.get(cv); }, pic = (w, h, paint) => tex(sprite(w, h, paint).cv), put = (texture, w, h, more = {}) => new P.Sprite({ texture, anchor: 0.5, width: w, height: h, ...more });
+  const { area, map, cam, v, vec4, f32, clamp, mod, ease } = Stage, smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, rnd = (a) => (Math.random() - 0.5) * 2 * a;
+  const { app, art, box } = await Stage.open({ background: '#2e8fc0', art: ['sky-art.js', () => SkyArt] });
+  const { tex, send } = Stage.pictures(), pic = (w, h, paint) => tex(sprite(w, h, paint).cv), put = (texture, w, h, more = {}) => new P.Sprite({ texture, anchor: 0.5, width: w, height: h, ...more });
 
   // ---- where everything is
   const HOME = { x: 0, y: -190 }, AT = { windmill: { x: 1700, y: -70 }, torii: { x: 3300, y: -60 }, balloons: { x: 4900, y: -380 }, house: { x: -1700, y: 26 }, falls: { x: -3300, y: -362 }, blossom: { x: -4900, y: -60 }, lanterns: { x: -6500, y: -80 }, rainbow: { x: 1700, y: -1000 } };
@@ -18,17 +15,10 @@ if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => 
   const wire = (x, i) => { const u = mod(x, POLE) / POLE; return WIRE.y + WIRE.gap * i + WIRE.sag * 4 * u * (1 - u); };
 
   // ---- the shaders
-  const HEAD = '#version 300 es\nprecision highp float;\n', vec4 = () => ({ value: new Float32Array(4), type: 'vec4<f32>' }), shared = new P.UniformGroup({ uView: vec4(), uTime: { value: 0, type: 'f32' }, uMood: vec4(), uFall: vec4() }), U = shared.uniforms; // uMood: evening, bloom, rain; uFall: how much ice still holds the waterfall, seconds since it runs
-  const quad = new P.Geometry({ attributes: { aAt: { buffer: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), format: 'float32x2' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
-  const [CELL, MW, MH] = [8, (RIGHT - LEFT) / 8, DEEP / 8], thaw = new Uint8Array(MW * MH * 4), THAW = new P.BufferImageSource({ resource: thaw, width: MW, height: MH, format: 'rgba8unorm', scaleMode: 'linear', addressMode: 'clamp-to-edge', alphaMode: 'no-premultiply-alpha' }); // for each 8 px of the fields: how far the snow has melted, how green it is
+  const shared = new P.UniformGroup({ uView: vec4(), uTime: f32(), uMood: vec4(), uFall: vec4() }), U = shared.uniforms; // uMood: evening, bloom, rain; uFall: how much ice still holds the waterfall, seconds since it runs
+  const [CELL, MW, MH] = [8, (RIGHT - LEFT) / 8, DEEP / 8], thaw = new Uint8Array(MW * MH * 4), THAW = map(thaw, MW, MH, 'rgba8unorm', 'linear', 'clamp-to-edge'); // for each 8 px of the fields: how far the snow has melted, how green it is
   const spring = (x, y) => thaw[(clamp(floor(y / CELL), 0, MH - 1) * MW + clamp(floor((x - LEFT) / CELL), 0, MW - 1)) * 4 + 1] / 255;
-  const screen = (body, blend, more = '', textures = {}, spot = null) => { const m = new P.Mesh({ geometry: quad, shader: new P.Shader({ glProgram: P.GlProgram.from({
-    vertex: `${HEAD}in vec2 aAt; out vec2 vAt; uniform vec4 uView; uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix; void main() { vAt = aAt; gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aAt * ${spot ? `vec2(${spot[2]}.0, ${spot[3]}.0)` : 'uView.zw'}, 1.0)).xy, 0.0, 1.0); }`,
-    fragment: `${HEAD}in vec2 vAt; out vec4 color; uniform vec4 uView, uMood, uFall; uniform float uTime; ${Object.keys(textures).map((k) => `uniform sampler2D ${k};`).join(' ')}
-      float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return abs(fract((p.x + p.y) * p.x * 7.13) * 2.0 - 1.0); }
-      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y); }
-      ${more}
-      void main() { vec2 p = ${spot ? `vec2(${spot[0]}.0, ${spot[1]}.0) + vAt * vec2(${spot[2]}.0, ${spot[3]}.0)` : 'uView.xy + vAt * uView.zw'}; ${body} }` }), resources: { shared, ...textures } }) }); if (blend) m.blendMode = blend; if (spot) m.position.set(spot[0], spot[1]); return m; };
+  const screen = (body, blend, more = '', textures = {}, spot = null) => area({ body, blend, more: `uniform vec4 uMood, uFall; ${more}`, shared, textures, spot });
   const heaven = screen(`
     float up = -p.y + 70.0 * (noise(vec2((p.x - 0.7 * uView.x) / 900.0, p.y / 46.0)) - 0.5) + 26.0 * (noise(vec2((p.x - 0.7 * uView.x) / 260.0, p.y / 9.0)) - 0.5); // the wide strokes of the roller
     vec3 c = mix(vec3(0.60, 0.82, 0.87), vec3(0.30, 0.64, 0.79), smoothstep(-10.0, 170.0, up)); c = mix(c, vec3(0.165, 0.54, 0.735), smoothstep(150.0, 460.0, up)); c = mix(c, vec3(0.11, 0.40, 0.63), smoothstep(500.0, 1500.0, up));
@@ -76,7 +66,7 @@ if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => 
     vec3 c = mix(vec3(1.0), vec3(1.0, 0.90, 0.82), uMood.x); c = mix(c, vec3(0.80, 0.86, 0.93), uMood.z * 0.7); color = vec4(c * (1.0 - 0.13 * g) * (0.955 + 0.06 * weave) * (1.035 - 0.16 * dot(v, v)), 1.0);`, 'multiply');
 
   // ---- pictures: cut from the painted sheet, or painted here in the same flat colours
-  const box = SkyArt.box, cut = (k, size, sink = 5, more) => { const [X, Y, w, h] = box[k], W = Math.ceil(w * size) + 8, H = Math.ceil(h * size) + 8, s = sprite(W, H, (c) => { c.imageSmoothingQuality = 'high'; c.drawImage(art, X, Y, w, h, 4, 4, w * size, h * size); if (more) more(c); }); return { t: tex(s.cv), w: W, h: H, foot: H - 4 - sink * size }; }; // foot: how far down it touches the ground
+  const cut = (k, size, sink = 5, more) => { const [X, Y, w, h] = box[k], W = Math.ceil(w * size) + 8, H = Math.ceil(h * size) + 8, s = sprite(W, H, (c) => { c.imageSmoothingQuality = 'high'; c.drawImage(art, X, Y, w, h, 4, 4, w * size, h * size); if (more) more(c); }); return { t: tex(s.cv), w: W, h: H, foot: H - 4 - sink * size }; }; // foot: how far down it touches the ground
   const green = (c) => { const d = c.getImageData(0, 0, c.canvas.width, c.canvas.height), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) { const [r, g, b] = [p[i], p[i + 1], p[i + 2]]; p[i] = r * 0.62; p[i + 1] = g * 1.0; p[i + 2] = b * 0.8; } c.putImageData(d, 0, 0); };
   const HOUSE = cut('house', 1.2), TOWER = cut('tower', 1.35), SAILS = cut('sails', 1.45), CLIFF = cut('cliff', 1.62), GATE = cut('gate', 1.5), LAMP = cut('lamp', 1), BARE = cut('bare', 1), PINK = cut('pink', 1), TWIGS = cut('twigs', 1), POPLAR = cut('poplar', 1.03), HAY = cut('hay', 0.7), FENCE = cut('fence', 1, 3), GRASS = [cut('grass0', 0.8), cut('grass1', 0.8)], FRESH = [cut('grass0', 0.8, 5, green), cut('grass1', 0.8, 5, green)], ROCK = cut('rock', 1), GOLD = cut('gold', 1), RED = cut('red', 1);
   const ALT = new Map([[BARE, PINK], [TWIGS, POPLAR], [GRASS[0], FRESH[0]], [GRASS[1], FRESH[1]]]), SOFT = new Set([BARE, TWIGS, ...GRASS]), trunk = (q) => (q === BARE ? 0.52 : q === PINK ? 0.515 : 0.5); // what spring makes of things; what gives way
@@ -105,23 +95,21 @@ if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => 
     for (let n = 0; n < 5; n++) { const u = r(); add(GRASS[floor(r() * 2)], 26 + u * u * 460, 0.52); } return list;
   }
 
-  const cam = { x: HOME.x - innerWidth / 2, y: -0.56 * innerHeight }, v = [0, 0], bed = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: 1 }), far = new P.Container();
-  window.Scene = class {
+  Object.assign(cam, { x: HOME.x - innerWidth / 2, y: -0.56 * innerHeight });
+  const bed = P.RenderTexture.create({ width: innerWidth, height: innerHeight, resolution: 1 }), far = new P.Container();
+  window.Scene = class extends Stage.Play {
     constructor() {
-      const layer = (sorted) => new P.Container({ sortableChildren: !!sorted }), r = random(4); Object.assign(this, { made: new Map(), shown: '', t: 0, times: [], since: 0, coarse: 0, rings: [], specks: [], woken: {}, soon: [], wait: 0, eve: 0, things: layer(true), lines: new P.Graphics(), birds: layer(), fx: layer(), trail: layer(), waves: new P.Graphics(), spans: new Map(), notes: 0, hero: null });
+      super();
+      const layer = (sorted) => new P.Container({ sortableChildren: !!sorted }), r = random(4); Object.assign(this, { made: new Map(), rings: [], specks: [], woken: {}, soon: [], wait: 0, eve: 0, things: layer(true), lines: new P.Graphics(), birds: layer(), fx: layer(), trail: layer(), waves: new P.Graphics(), spans: new Map(), notes: 0, hero: null });
       this.sky = new P.Sprite(bed); this.puffs = Array.from({ length: 15 }, (_, i) => { const q = CLOUDS[[0, 3, 1, 2, 3][i % 5]], k = 0.55 + 0.5 * r(), o = new P.Sprite({ texture: q.t, anchor: { x: 0.5, y: (q.h - 22) / q.h }, width: q.w * k * (r() < 0.5 ? -1 : 1), height: q.h * k }); o.at = [(i + r() * 0.6) * 430, 4 - (i % 5 === 1 || i % 5 === 4 ? 100 + 90 * r() : 0)]; return o; }); this.high = Array.from({ length: 34 }, (_, i) => { const heap = i % 3 === 0, q = CLOUDS[i % 2 ? 3 : 1], k = 0.5 + r() * 0.6, o = heap ? put(q.t, q.w * k, q.h * k) : put(WISP[i % 3], 520 * (0.6 + r()), 80 * k); o.at = [r(), -330 - 1500 * (i / 34)]; return o; });
       far.addChild(heaven, ...this.high, ...this.puffs, fields); this.shadow = put(SHADE, 96, 18); this.streaks = Array.from({ length: 38 }, () => this.trail.addChild(put(STREAK, 1, 1))); this.tips = [[], []];
       this.motes = Array.from({ length: 40 }, (_, i) => { const o = put(FLAKE, 5 + r() * 4, 5 + r() * 4); o.k = [r(), r(), 0.6 + r() * 0.8]; o.i = i; return o; }); this.air = layer(); this.air.addChild(...this.motes);
-      this.begin(); app.stage.addChild(this.sky, this.things, this.fx, this.birds, this.shadow, this.trail, this.waves, this.air, paper); this.resize(); for (const t of all) app.renderer.texture.initSource(t.source);
+      this.begin(); app.stage.addChild(this.sky, this.things, this.fx, this.birds, this.shadow, this.trail, this.waves, this.air, paper); this.resize(); send();
     }
-    get cam() { return cam; }
-    get roams() { return true; }
-    get area() { return { top: 90, bottom: this.h - 130 }; }
     ring(x, y) { this.rings.push([x + cam.x, y + cam.y, 0]); }
-    resize() { this.w = innerWidth; this.h = innerHeight; app.renderer.resize(this.w, this.h, this.coarse ? 1 : sharp()); bed.resize(this.w, this.h, [1, 0.7, 0.5][this.coarse]); this.sky.setSize(this.w, this.h); this.shown = ''; }
-    pan(dt, x, y, on) { // as in scene.js; between horizon and high sky
-      const q = this.quest, pull = (p, lo, hi) => { const u = clamp((p - lo) / (hi - lo)) * 2 - 1, k = clamp((abs(u) - 0.42) / 0.5); return Math.sign(u) * k * k * (3 - 2 * k); }, k = ease(on ? 5 : 9, dt), go = on && !q.falling ? [pull(x, 0, this.w) * 780 * q.slow, pull(y, 60, this.h - 130) * 520 * q.slow] : [0, 0];
-      v[0] += (go[0] - v[0]) * k; v[1] += (go[1] - v[1]) * k; if (hypot(...v) < 2) v[0] = v[1] = 0; if (q.falling) return false;
+    resize() { super.resize(); bed.resize(this.w, this.h, [1, 0.7, 0.5][this.coarse]); this.sky.setSize(this.w, this.h); }
+    pan(dt, x, y, on) { // between horizon and high sky
+      const q = this.quest; this.steer(dt, x, y, on && !q.falling, 780 * q.slow, 520 * q.slow); if (q.falling) return false;
       const wind = q.carry(dt, pet, ...v), [x0, y0] = [cam.x, cam.y]; cam.x = clamp(cam.x + v[0] * dt + wind[0], LEFT, RIGHT - this.w); cam.y = clamp(cam.y + v[1] * dt + wind[1], TOP, -0.4 * this.h); if (wind[0] || wind[1]) { pet.x += cam.x - x0 - v[0] * dt; pet.y += cam.y - y0 - v[1] * dt; } return hypot(cam.x - x0, cam.y - y0) > 12 * dt;
     }
     load() {
@@ -163,7 +151,7 @@ if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => 
     begin() { // the game and what it is drawn with
       const { windmill: M, torii: G, house: H, falls: F, blossom: B, lanterns: N, rainbow: R, balloons: A } = AT, lamps = Array.from({ length: 12 }, (_, i) => { const x = N.x - 640 + i * 116, y = 52 + 95 * (i % 3) / 2, k = 0.78 + 0.13 * (i % 3), o = this.stand(LAMP, k, x, y); return { at: [x + 19 * k, y - 142 * k], s: 1, o, k }; });
       const crowd = [[210, 60, 1.1, RED], [-10, -150, 0.72, RED], [390, -140, 0.6, RED], [130, -260, 0.45, GOLD]].map(([x, y, s, q], i) => ({ x: A.x + x, y: A.y + y, s, p: i * 2, o: put(q.t, q.w * s, q.h * s) })), stray = { x: A.x - 190, y: A.y - 10, s: 1 }; this.crowd = crowd;
-      const q = this.quest = new Spring(HOME, AT, lamps, stray), add = (o) => this.fx.addChild(o); try { q.restore(JSON.parse(localStorage.getItem('cursor-Swallow')) || []); } catch {} this.saved = q.count; document.getElementById('goal').hidden = false; for (const k of q.done) { this.woken[k] = { x: AT[k].x, u: 1 }; this.melt(AT[k].x, 200, 980, 1500, 1, 1); }
+      const q = this.quest = new Spring(HOME, AT, lamps, stray), add = (o) => this.fx.addChild(o); this.recall(q); for (const k of q.done) { this.woken[k] = { x: AT[k].x, u: 1 }; this.melt(AT[k].x, 200, 980, 1500, 1, 1); }
       this.seated = Spring.NAMES.map((k) => { const o = this.birds.addChild(new P.Sprite({ texture: SIT[0], anchor: { x: 0.5, y: 120 / 220 }, width: 190 * 0.5, height: 220 * 0.5 })); o.size = o.scale.x; return { o, quick: q.has(k) }; });
       this.flock = Array.from({ length: 5 }, (_, i) => { const s = 0.4, o = this.birds.addChild(new P.Sprite({ texture: FLY[0], anchor: { x: 0.5, y: 120 / 220 }, width: 190 * s, height: 220 * s })); o.size = o.scale.x; return { o, i }; });
       const line = this.things.addChild(this.lines); line.zIndex = 23; for (let x = Math.ceil(LEFT / POLE) * POLE; x < RIGHT; x += POLE) { this.things.addChild(put(SHADE, 90, 11, { x: x + 30, y: 23, alpha: 0.45, zIndex: 21 })); this.things.addChild(new P.Sprite({ texture: MAST, anchor: { x: 0.5, y: 1 }, x, y: 24 + 4, width: 90, height: 300, zIndex: 22 })).y = WIRE.y + 277; }
@@ -188,7 +176,7 @@ if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => 
 
       const late = q.falling ? smooth(5, 18, q.since) * 0.85 : q.phase === 'free' ? 0.8 : 0; this.eve += (late - this.eve) * ease(0.8, dt); U.uTime = t; U.uView.set([cam.x, cam.y, w, h]); U.uMood.set([this.eve, q.colour, q.phase === 'rain' ? 1 : 0, 0]); shared.update();
       this.puffs.forEach((o) => { o.position.set(mod(o.at[0] - cam.x * 0.2 - t * 3 + 500, 15 * 430) - 500, o.at[1] - cam.y); o.tint = this.eve > 0.02 ? P.Color.shared.setValue([1, 1 - 0.13 * this.eve, 1 - 0.22 * this.eve]).toNumber() : 0xffffff; }); this.high.forEach((o) => { o.position.set(mod(o.at[0] * 4200 - cam.x * 0.62 - t * 6, 4200) - 500, o.at[1] - cam.y); o.visible = o.x < w + 420 && o.y > -160 && o.y < h + 160; });
-      for (const q of [this.things, this.birds, this.fx]) q.position.set(-cam.x, -cam.y); pet.area = this.area; app.renderer.render({ container: far, target: bed, clear: true }); app.render(); this.watch();
+      for (const o of [this.things, this.birds, this.fx]) o.position.set(-cam.x, -cam.y); pet.area = this.area; app.renderer.render({ container: far, target: bed, clear: true }); this.show();
     }
     sway(t, dt, pet) { // things give way to the bird; spring comes to them with the ground they stand on
       const e = min(dt, 1 / 30), q = this.quest; for (const o of this.things.children) {
@@ -212,8 +200,7 @@ if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => 
     }
     play(t, dt, pet) {
       const { quest: q, w, h, ink } = this, has = (k) => q.has(k), seen = (p, R) => abs(p.x - cam.x - w / 2) < w / 2 + R && abs(p.y - cam.y - h / 2) < h / 2 + R;
-      const show = (id, text) => { const e = document.getElementById(id); if (e.textContent !== text) e.textContent = text; return e; }; show('goal', q.says).classList.toggle('seen', !q.says); const to = q.guide(cam, w, h), e = document.getElementById('guide'); e.hidden = !to; if (to) { show('guide-text', to.text); e.style.transform = `translate(${to.x}px, ${to.y}px) translate(-50%, -50%)`; e.lastElementChild.style.rotate = `${to.angle}rad`; }
-      if (q.count !== this.saved) { this.saved = q.count; try { if (q.count < q.total) localStorage.setItem('cursor-Swallow', JSON.stringify(q.names)); else localStorage.removeItem('cursor-Swallow'); } catch {} }
+      this.report(q);
 
       for (const b of q.bursts.splice(0)) { if (b.kind === 'ring') { this.rings.push([b.x, b.y, 0]); for (let i = 0; i < 12; i++) this.speck(MOTE, b.x, b.y, 11, 11, 190 * cos(i * 0.52), 190 * sin(i * 0.52), 0, 0.7); } else for (let i = 0; i < 12; i++) { if (b.kind === 'ice') this.speck(SHARD, b.x + rnd(55), b.y + rnd(30), 14 + rnd(6), 14 + rnd(6), rnd(170), -90 + rnd(80), 480); else if (b.kind === 'drops') this.speck(DROP, b.x + rnd(12), b.y + rnd(12), 7, 10, rnd(260), -100 + rnd(130), 520, 0.7); else if (b.kind === 'wind') this.speck(STREAK, pet.x + rnd(30), pet.y + rnd(60), 70, 5, (b.x - pet.x) * 3.2, (b.y - pet.y) * 3.2, 0, 0.6); else if (b.kind === 'spark') this.speck(MOTE, b.x, b.y, 10, 10, rnd(130), rnd(130), -30, 0.8); else this.speck(PETAL, b.x + rnd(120), b.y + rnd(80), 13, 13, rnd(90), rnd(60), 26, 2.6); } }
       if (q.wet > 0 && Math.random() < dt * 22) this.speck(DROP, pet.x + rnd(24), pet.y + rnd(8), 6, 9, 0, 40, 420, 0.7);
@@ -240,11 +227,6 @@ if (new URLSearchParams(location.search).get('pet') === 'swallow') (async () => 
       const c = q.cloud, o = this.cloud, mild = c.mood === 'happy' ? 1 : 0; o.visible = c.mood !== 'asleep' && !q.falling && q.phase !== 'free'; o.position.set(c.x, c.y + 7 * sin(t * 1.5)); o.face.texture = MOODS[c.mood] || MOODS[c.mood === 'friend' ? 'happy' : 'cross']; const dim = mild ? 0xffffff : c.mood === 'friend' ? 0xa9b3d6 : 0x7d86ab; o.children.forEach((p) => { if (p !== o.face) p.tint = dim; }); o.scale.set(1 + 0.03 * sin(t * 2.1), 1 - 0.03 * sin(t * 2.1));
       if (o.visible && c.rain > 0.05) { const wide = q.phase === 'rain' ? 4 : 1; for (let i = 0; i < 26 * wide; i++) { const u = mod(t * 1.9 + i * 0.618, 1), x = c.x + (mod(i * 0.381, 1) - 0.5) * 130 * wide, y = c.y + 34 + u * 210; ink.moveTo(x, y).lineTo(x - 2, y + 15); } ink.stroke({ color: 0xbfe0ff, width: 2, alpha: 0.75 * c.rain }); }
     }
-    watch() { // too slow, by the middle one of many frames: less sharp
-      const now = performance.now(), real = (now - (this.last || now)) / 1000; this.last = now; if (++this.t === 4) { this.open = true; document.getElementById('cover').classList.add('gone'); } if (this.t < 5) return; this.times.push(real); this.since += real; if (this.since < 2 || this.times.length < 3) return;
-      const mid = this.times.sort((a, b) => a - b)[this.times.length >> 1]; document.getElementById('fps').textContent = `${Math.round(1 / mid)} fps`; this.times = []; this.since = 0; if (mid > 1 / 42 && this.coarse < 2) { this.coarse++; this.resize(); }
-    }
   };
-  document.addEventListener('visibilitychange', () => { if (typeof scene !== 'undefined') Object.assign(scene, { t: 5, times: [], since: 0, last: 0 }); });
-  const main = document.createElement('script'); main.src = '../main.js'; document.body.append(main);
+  Stage.start();
 })();
