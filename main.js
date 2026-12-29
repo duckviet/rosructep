@@ -23,7 +23,7 @@ const pet = new Follow(Pet, innerWidth / 2, innerHeight / 2, SCALE);
 const scene = new Scene(Pet.name); pet.area = scene.area; pet.cam = scene.cam;
 $('pet').style.cssText = `width:${BOX}px;height:${BOX}px`;
 const MOVES = [['walk', 'Move'], [Pet.on.click, 'Click'], [Pet.on.right, 'Right-click'], [Pet.on.hold, 'Hold'], [Pet.on.double, 'Double-click'], [Pet.on.scroll, 'Scroll'],
-  [Pet.on.soft, 'Shake gently'], [Pet.on.hard, 'Shake hard'], ['loading', 'Load'], ['sleep', 'Rest']];
+[Pet.on.soft, 'Shake gently'], [Pet.on.hard, 'Shake hard'], ['loading', 'Load'], ['sleep', 'Rest']];
 for (const [name, label] of MOVES) {
   const cv = el('canvas', {}), b = el('button', { type: 'button', title: clips[name].label }, cv, label);
   petAt(fit(cv, 100, 88), facing(clips[name].pose(Pet.pictures[name]), -Math.PI / 4), 48, 88 * Pet.at.tile + 6, 0.56);
@@ -144,9 +144,10 @@ function route() {
   $('hint').hidden = sheet || !scene.roams; $('play').hidden = $('pet').hidden = $('scene').hidden = $('over').hidden = sheet; $('sheet').hidden = !sheet; $('ball').hidden = true;
   for (const a of document.querySelectorAll('nav a')) a.hash === (sheet ? '#sheet' : '#play') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   for (const a of $('pets').children) { a.hash = location.hash; a.search === `?pet=${petName}` ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }
-  scrollTo(0, 0); if (sheet) drawRows();
+  $('pets').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); scrollTo(0, 0); if (sheet) drawRows();
 }
 addEventListener('hashchange', route);
+setTimeout(() => $('moves').classList.add('tucked'), 4000); // seen once, it makes room; pixi/index.html says how
 addEventListener('resize', () => {
   for (const [a, b, size] of [['x', 'px', innerWidth], ['y', 'py', innerHeight]]) { pet[a] = Math.min(pet[a], pet.cam[a] + size - 40); pet[b] = Math.min(pet[b], size - 20); }
   clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { scene.resize(); pet.area = scene.area; pet.cam = scene.cam; }, 120); // painting it anew takes a moment

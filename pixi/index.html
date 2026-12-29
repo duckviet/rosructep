@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheep cursor</title>
-<meta name="description" content="A little Shiba, koi, sheep, swallow, octopus, penguin or fennec that chases your mouse pointer, and every one of its animations frame by frame.">
+<meta name="description" content="A little Shiba, koi, sheep, swallow, octopus, penguin, fennec or gibbon that chases your mouse pointer, and every one of its animations frame by frame.">
 <link rel="icon" id="icon" href="../shiba.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
 #pet, #over { visibility: hidden; } /* drawn into the scene, between the grass */
 #fps { margin-left: auto; padding: 7px 14px; border-radius: 22px; background: #14240dc7; font-size: 15px; font-variant-numeric: tabular-nums; }
 html:not(.play) #fps { display: none; }
-@media (max-width: 640px) { #fps { display: none; } }
+@media (max-width: 1100px) { #fps { display: none; } } /* room for eight animals */
 html.play header, html.play #moves { position: relative; z-index: 13; }
 html.play #ball { z-index: 14; }
 html:not(.sheep).play h1 { padding: 4px 18px 4px 8px; border-radius: 28px; background: #fffdf8d9; }
@@ -36,6 +36,15 @@ html:not(.play) #sound { display: none; }
 #guide { position: fixed; z-index: 12; left: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 5px 14px; border-radius: 20px; background: var(--guide); color: var(--guide-text); font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 #cover { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--cover); transition: opacity .3s, visibility .3s; }
 html.octopus.play #moves { background: #0a1a30d0 !important; }
+/* the moves show themselves first, then leave only a small grip, inside the place of the open bar so that it does not flicker under the pointer */
+html.play #moves { clip-path: inset(0 0 0 0 round 24px); transition: translate .35s cubic-bezier(.16, 1, .3, 1), clip-path .35s cubic-bezier(.16, 1, .3, 1); }
+#moves::before { content: ""; position: absolute; left: calc(50% - 28px); top: 10px; width: 56px; height: 4px; border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity .2s; }
+html.sheep #moves::before, html.octopus #moves::before { background: #dcefd6; }
+#moves button { transition: opacity .2s; }
+html.play #moves.tucked:not(:hover, :has(:focus-visible)) { translate: 0 calc(100% - 24px); clip-path: inset(0 calc(50% - 80px) calc(100% - 24px) round 12px); }
+#moves.tucked:not(:hover, :has(:focus-visible))::before { opacity: .7; }
+#moves.tucked:not(:hover, :has(:focus-visible)) button { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { html.play #moves, #moves::before, #moves button { transition: none; } }
 #cover img { width: 96px; height: 96px; animation: bob .5s ease-in-out infinite alternate; } /* only a transform, so it goes on while the page is busy */
 #cover.gone { opacity: 0; visibility: hidden; pointer-events: none; }
 @keyframes bob { from { transform: translateY(10px); } to { transform: translateY(-14px); } }

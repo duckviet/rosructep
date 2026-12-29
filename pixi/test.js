@@ -155,6 +155,26 @@ q = new Quest(marks); q.restore(['hay', 'pond']); run(1); assert.equal(q.count, 
     const f = new Follow(Fennec, 0, 0, 1); f.yaw = 0; f.sound = [1000, 0]; for (let i = 0; i < 90; i++) f.update(1 / 60); const p = f.pet.lean(f, f.pose); assert(p.listen > 0.8 && Math.abs(f.yaw + p.hdYaw + p.hear - Math.PI / 2) < 0.2, 'they point at the sound');
   }
 }
+{ // the gibbon: from anywhere to anywhere it gets there, without a jump, and its hand is on the vine
+  const { grove, Swing, EDGE, TOP } = require('./swing.js'), Song = require('./song.js'), Follow = require('../follow.js'), Gibbon = require('../gibbon.js'), { vines, places: at, rope } = grove(), q = new Swing(vines, 0, -900); let n = 3, worst = 0; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 60; k++) {
+    const x = (r() * 2 - 1) * (EDGE - 60), y = -120 + r() * (TOP + 450); let was = [q.x, q.y];
+    for (let t = 0; t < 8; t += 1 / 60) { q.update(1 / 60, x, y); worst = Math.max(worst, Math.hypot(q.x - was[0], q.y - was[1])); was = [q.x, q.y]; if (!q.fly) assert(Math.hypot(q.hands[q.hand][0] - q.pin[0], q.hands[q.hand][1] - q.pin[1]) < 1e-6); }
+    assert(!q.fly && Math.hypot(q.x - x, q.y - y) < 190, `it hangs ${Math.round(Math.hypot(q.x - x, q.y - y))} px from ${Math.round(x)}, ${Math.round(y)}`);
+  }
+  assert(worst < 45, `it jumps ${worst} px in one frame`);
+  // the song: seven voices, each won in its own way and in no other, then the top of the tree, the answer, the sunrise
+  const pet = new Follow(Gibbon, 0, 0, Gibbon.scale), s = pet.swing = new Swing(vines, 0, -900), c = new Song(at, rope), aim = { x: 0, y: -900, down: false }; s.block = (x, y) => c.wet(x, y); const line = s.hangFrom(rope, 0.8);
+  const run = (sec, each) => { for (let t = 0; t < sec; t += 1 / 60) { each?.(t); if (pet.px !== aim.x || pet.py !== aim.y) pet.still = 0; pet.px = aim.x; pet.py = aim.y; s.lock = c.onRope ? line : null; pet.update(1 / 60); c.update(1 / 60, pet, aim); assert([pet.x, pet.y].every(Number.isFinite)); } }, go = (p, dx = 0, dy = 0, sec = 7) => { aim.x = p.x + dx; aim.y = p.y + dy; run(sec); }, act = (k) => { pet.play(k); run(1); };
+  assert(c.guide({ x: 0, y: -900 }, 800, 500)); go(at.frog, 0, 0, 3); assert.equal(c.here, 'frog'); run(5); for (const i of [0, 1]) { aim.x = c.frogs[i].x; aim.y = c.frogs[i].y; act('pick'); } assert(!c.has('frog'), 'a wrong frog'); run(6); for (const i of [1, 0, 2, 1]) { aim.x = c.frogs[i].x; aim.y = c.frogs[i].y; act('pick'); } assert(c.has('frog'));
+  go(at.cicada, 60, 60, 2); let calm = 0; run(4, (t) => { aim.x = at.cicada.x + (Math.floor(t * 2) % 2 ? 150 : -150); calm = Math.max(calm, c.calm); }); assert(!c.has('cicada') && calm < 1, 'not while one moves'); run(5); assert(c.has('cicada'));
+  go(at.bamboo); act('pick'); assert(!c.has('bamboo')); act('sway'); run(1); act('dizzy'); run(2); assert(c.has('bamboo'));
+  go(at.hornbill, -60, 60); const throwAt = (dx) => { aim.x = c.figs.x; aim.y = c.figs.y; run(0.6); pet.play('pick'); run(0.7); assert(c.fig); const b = c.bird; aim.x = b.x + dx; aim.y = b.y; pet.play('pick'); run(1); }; throwAt(600); assert.equal(c.fed, 0, 'a miss'); for (let i = 0; i < 3; i++) throwAt(0); assert(c.has('hornbill'));
+  go(at.elephant, 0, -60); for (const k of c.knots) { aim.x = k.x; aim.y = k.y; run(0.2); aim.down = true; run(0.2); assert.equal(c.dragging, k); aim.x += 60; run(0.2); assert(!k.done); aim.y -= 160; run(0.2); aim.down = false; assert(k.done); run(0.3); } assert(c.has('elephant'));
+  aim.x = at.falls.x - 420; aim.y = at.falls.y; run(9); while (c.thin) run(0.1); aim.x = at.falls.x; run(1.5); assert(!c.thin && Math.abs(pet.x - at.falls.x) > 100 && !c.has('falls'), 'no way through the water'); run(6); assert(c.has('falls'), 'in when it is thin');
+  aim.x = rope.x0; aim.y = rope.y1; run(12); assert(c.onRope && s.hold === line); run(3); assert(!c.has('bell'), 'not by hanging about'); run(5, (t) => { aim.x = rope.x0 + 180 * Math.sin(t * 6); }); assert(c.has('bell'));
+  assert.equal(c.count, 7); const copy = new Song(at, rope); copy.restore(c.names); assert.equal(copy.count, 7); act('sing'); assert.equal(c.phase, 'seek', 'only from the top'); go(at.summit, 0, 0, 12); assert(c.top, `at the top, ${Math.round(pet.x)}, ${Math.round(pet.y)}`); act('sing'); assert.equal(c.phase, 'chorus'); run(25); assert.equal(c.phase, 'free'); assert.equal(c.count, c.total); assert.equal(c.hour, 2);
+}
 { // every animal in pets.js has all it names, the main page's picture and story too
   const PETS = require('../pets.js'), here = (f) => assert(fs.existsSync(path.join(__dirname, f)), `${f} is missing`), looks = fs.readFileSync(path.join(__dirname, 'looks.js'), 'utf8'), tokens = Object.keys(PETS.shiba.ui).join();
   for (const [k, { name, draws = `${k}.js`, files, look, grass, ui, story }] of Object.entries(PETS)) {

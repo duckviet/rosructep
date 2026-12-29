@@ -18,6 +18,8 @@ const PETS = {
     ui: { ground: '#cfdff2', paper: '#fffdf8', ink: '#16213d', text: '#40527d', line: '#9db9e0', red: '#c9372b', cover: '#8fb0dc', goal: ['#1c2a4de0', '#eef4fd'], guide: ['#fffdf8', '#26324f'] } },
   fennec: { name: 'Fennec', story: 'Lead a buried stream over the dry land, down to the lake.', files: ['quest', 'creek', 'sand'],
     ui: { ground: '#f0c892', paper: '#fffdf8', ink: '#3a2119', text: '#75503c', line: '#d59f6c', red: '#14807c', cover: '#d98a52', goal: ['#4a2620e0', '#fff1dc'], guide: ['#fffdf8', '#14605e'] } },
+  gibbon: { name: 'Gibbon', story: 'Find the seven voices of the forest and sing the sun awake.', files: ['quest', 'swing', 'song', 'jungle'],
+    ui: { ground: '#e3c3d6', paper: '#fffaf3', ink: '#2a1633', text: '#5f4168', line: '#bd93b3', red: '#b8335a', cover: '#6b3f6e', goal: ['#2a1633e0', '#ffeef2'], guide: ['#fffaf3', '#8c2350'] } },
 };
 if (typeof module !== 'undefined') module.exports = PETS;
 else { // a page may offer only some of them: <html data-pets="shiba koi">
