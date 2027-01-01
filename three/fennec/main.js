@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const Pet = { ...Fennec, SE: 1 };
 
-  let renderer; try { renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch { $('sorry').hidden = false; return; }
+  let renderer; try { renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, stencil: true, powerPreference: 'high-performance' }); } catch { $('sorry').hidden = false; return; }
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 8, 9000), world = new World(scene), fox = new Fox(scene);
 
   // ---- the pointer, on the ground
@@ -81,16 +81,16 @@
     world.update(clock, cam.x, cam.z, [hero.x, hero.y, pose.y, 1], camera); renderer.render(scene, camera);
   }
   // ---- index.html#lab: the same places each time, every part of the drawing on a switch, the detail held still
-  const PLACES = { den: [0, 0, 0, 0.5, 560], low: [0, 0, 0.35, 0.14, 380], face: [0, 40, 0, 0.2, 210], water: [560, -380, -0.5, 0.36, 620], rocks: [0, 0, 0.3, 0.3, 800] };
+  const PLACES = { den: [0, 0, 0, 0.5, 560], low: [0, 0, 0.35, 0.14, 380], face: [0, 40, 0, 0.2, 210], water: [560, -380, -0.5, 0.36, 620], rocks: [0, 0, 0.3, 0.3, 800], tree: [0, 0, 0.5, 0.12, 620], treeTop: [0, 0, 2.2, 0.9, 700], dead: [0, 0, 0.9, 0.15, 420], thorn: [0, 0, 0.9, 0.35, 300] };
   const find = () => { for (let n = 1; n < 9; n++) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const m = Land.plan(i, j).find((o) => o.kind === 'mesa'); if (m) return [m.x - 60, m.z + 320]; } };
-  function look(name) { let [x, z, turn, tilt, far] = PLACES[name]; if (name === 'rocks') [x, z] = find(); Object.assign(hero, { x, y: z, aim: [x, z], action: null, still: 0 }); Object.assign(cam, { x, z, y: height(x, z), turn, tilt, far, behind: false }); world.around(x, z, true); show(); }
+  function look(name) { let [x, z, turn, tilt, far] = PLACES[name]; if (name === 'rocks') [x, z] = find(); const kind = { tree: 'acacia', treeTop: 'acacia', dead: 'dead', thorn: 'thorn' }[name]; if (kind) { const o = Land.near(0, 0, 5).filter((q) => q.kind === kind).sort((a, b) => hypot(a.x, a.z) - hypot(b.x, b.z))[0]; [x, z] = [o.x + 90 * cos(turn), o.z - 90 * sin(turn)]; } Object.assign(hero, { x, y: z, aim: [x, z], action: null, still: 0 }); Object.assign(cam, { x, z, y: height(x, z), turn, tilt, far, behind: false }); world.around(x, z, true); show(); }
   function hold(n) { locked = true; level = n; since = 0; times.length = 0; fit(); }
   if (location.hash === '#lab') {
     const lab = $('lab'), add = (label, click, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (on !== undefined) b.setAttribute('aria-pressed', on); b.onclick = () => click(b); lab.append(b); return b; }, flip = (b, on) => b.setAttribute('aria-pressed', on); lab.hidden = false; locked = true;
-    for (const [name, label] of [['den', 'Den'], ['low', 'Low'], ['face', 'Close'], ['water', 'Oasis'], ['rocks', 'Rocks']]) add(label, () => look(name));
+    for (const [name, label] of [['den', 'Den'], ['low', 'Low'], ['face', 'Close'], ['water', 'Oasis'], ['rocks', 'Rocks'], ['tree', 'Tree'], ['treeTop', 'Tree, above'], ['dead', 'Dead tree'], ['thorn', 'Thorn']]) add(label, () => look(name));
     for (const [key, label] of [['strokes', 'Brush'], ['ripples', 'Ripples']]) add(label, (b) => { const v = World.looks[key]; v.value = 1 - v.value; flip(b, !!v.value); }, true); for (const [key, label] of [['plants', 'Plants'], ['casts', 'Plant shade'], ['prints', 'Tracks'], ['drift', 'Blown sand']]) add(label, (b) => { const m = world[key]; m.visible = !m.visible; flip(b, m.visible); }, true);
   }
   function start() { signs.z = sign('z', '#33211c', 17); signs.star = sign('★', '#e0a21b', 20); signs.yip = sign('YIP!', '#14716f', 30); world.around(0, 0, true); last = performance.now(); renderer.setAnimationLoop(step); }
-  Promise.race([document.fonts.load('800 84px "Baloo 2"'), new Promise((r) => setTimeout(r, 900))]).then(() => world.ready).then(start, start);
+  Promise.race([document.fonts.load('800 84px "Baloo 2"'), new Promise((r) => setTimeout(r, 900))]).then(start, start);
   window.view3d = { hero, cam, renderer, world, scene, camera, look, hold, draw: () => renderer.render(scene, camera), state: () => ({ level, fps: Math.round(1 / pace) }) };
 })();
