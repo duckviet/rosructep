@@ -22,14 +22,14 @@
   // ---- input
   let dragged = 0, holdTimer = 0, loadTimer = 0, lastDown = 0, strollUntil = 0;
   const onHud = (e) => e.target.closest?.('header, #moves, #lab');
-  const at = (e) => { point.on = !onHud(e); point.x = e.clientX; point.y = e.clientY; $('drop').hidden = !point.on; $('drop').style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; hero.move(e.clientX, e.clientY, e.timeStamp / 1000); };
+  const at = (e) => { point.on = !onHud(e); point.x = e.clientX; point.y = e.clientY; $('drop').toggleAttribute('hidden', !point.on); $('drop').style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; hero.move(e.clientX, e.clientY, e.timeStamp / 1000); };
   addEventListener('pointermove', (e) => { if (e.buttons & 2) { cam.behind = false; show(); cam.turn -= e.movementX * 0.006; cam.tilt = clamp(cam.tilt + e.movementY * 0.004, -0.5, 0.8); dragged += hypot(e.movementX, e.movementY); return; } strollUntil = 0; at(e); });
   addEventListener('pointerdown', (e) => {
     if (onHud(e)) return; strollUntil = 0; if (e.button === 2) { dragged = 0; return; } at(e); if (e.button) return;
     const twice = e.timeStamp - lastDown < 320; lastDown = twice ? 0 : e.timeStamp; hero.play(twice ? Pet.on.double : Pet.on.click); clearTimeout(holdTimer); holdTimer = setTimeout(() => hero.play(Pet.on.hold), 480);
   });
-  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, (e) => { clearTimeout(holdTimer); if (e.pointerType === 'touch') { point.on = false; $('drop').hidden = true; } if (n === 'pointerup' && e.button === 2 && dragged < 6 && !onHud(e)) hero.play(Pet.on.right); });
-  document.addEventListener('pointerleave', () => { point.on = false; $('drop').hidden = true; }); addEventListener('contextmenu', (e) => e.preventDefault());
+  for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, (e) => { clearTimeout(holdTimer); if (e.pointerType === 'touch') { point.on = false; $('drop').toggleAttribute('hidden', true); } if (n === 'pointerup' && e.button === 2 && dragged < 6 && !onHud(e)) hero.play(Pet.on.right); });
+  document.addEventListener('pointerleave', () => { point.on = false; $('drop').toggleAttribute('hidden', true); }); addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('wheel', (e) => { cam.far = clamp(cam.far * exp(e.deltaY * 0.0011), 330, 1500); }, { passive: true });
   const turn = {}; addEventListener('keydown', (e) => { turn[e.key] = 1; }); addEventListener('keyup', (e) => { turn[e.key] = 0; }); addEventListener('blur', () => { for (const k in turn) turn[k] = 0; });
   const show = () => { $('orbit').setAttribute('aria-pressed', !cam.behind); $('behind').setAttribute('aria-pressed', cam.behind); }; $('orbit').onclick = () => { Object.assign(cam, START, { behind: false }); show(); }; $('behind').onclick = () => { Object.assign(cam, { behind: true, tilt: 0.1, far: 520 }); show(); }; show();
