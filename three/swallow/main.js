@@ -11,6 +11,7 @@
   const trick = () => { if (hero.trick < 0) hero.trick = 0; }, leave = () => { point.on = false; $('dot').toggleAttribute('hidden', true); };
   // Around: the eye keeps its place beside the swallow, wherever it turns; Behind: it looks where the swallow goes
   const show = () => { $('orbit').setAttribute('aria-pressed', cam.free); $('behind').setAttribute('aria-pressed', !cam.free); }, free = (on, side, tilt) => { Object.assign(cam, { free: on, side, tilt }); show(); }; $('orbit').onclick = () => free(true, 2.5, 0.16); $('behind').onclick = () => free(false, 0, 0.3); show();
+  let dark = 0; const hour = (n, now) => { dark = n; if (now || calm) World.looks.night.value = n; $('day').setAttribute('aria-pressed', !n); $('night').setAttribute('aria-pressed', !!n); }; $('day').onclick = () => hour(0); $('night').onclick = () => hour(1); hour(0);
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('pointermove', (e) => { if (e.buttons & 2) { free(true, wrap(cam.side - e.movementX * 0.006), clamp(cam.tilt + e.movementY * 0.004, -0.5, 1.2)); return; } at(e); }); addEventListener('pointerdown', (e) => { if (onHud(e) || e.button === 2) return; at(e); trick(); }); addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') leave(); }); addEventListener('pointercancel', leave); document.addEventListener('pointerleave', leave);
   addEventListener('wheel', (e) => { cam.back = clamp(cam.back * exp(e.deltaY * 0.001), 300, 1100); }, { passive: true });
@@ -61,7 +62,7 @@
     const real = (now - last) / 1000, dt = min(0.05, real); last = now; frame++;
     if (frame > 4) { times.push(real); since += real; if (since > 2.5 && times.length > 2) { pace = times.sort((a, b) => a - b)[times.length >> 1]; if (!locked && pace > 1 / 42 && level < LEVELS.length - 1) { level++; fit(); } since = 0; times.length = 0; } } // judged by the middle one of many
     if (now - shown > 500) { shown = now; $('fps').textContent = `${Math.round(1 / pace)} fps`; }
-    if (!paused) { fly(dt); strum(dt); follow(dt); } world.update(hero.t, camera.position, hero, frame, camera); draw();
+    if (!paused) { fly(dt); strum(dt); follow(dt); } const N = World.looks.night; N.value += clamp(dark - N.value, -dt / 1.6, dt / 1.6); world.update(hero.t, camera.position, hero, frame, camera); draw();
   }
 
   // ---- index.html#lab: the same places each time, every part of the print on a switch
@@ -72,6 +73,6 @@
     for (const [name, label] of [['wires', 'Wires'], ['house', 'House'], ['low', 'Low'], ['high', 'High']]) add(label, () => place(name)); add('Hold still', (b) => { paused = !paused; flip(b, paused); }, false);
     for (const [key, label] of [['strokes', 'Dry strokes'], ['steps', 'Blue distance']]) add(label, (b) => { const v = World.looks[key]; v.value = 1 - v.value; flip(b, !!v.value); }, true); for (const [key, label] of [['paper', 'Paper'], ['straw', 'Stubble']]) add(label, (b) => { world[key].visible = !world[key].visible; flip(b, world[key].visible); }, true);
   }
-  window.view3d = { fly, point, hero, cam, renderer, world, scene, camera, place, draw, pause: (on) => { paused = on; }, hold: (n) => { locked = true; level = n; fit(); }, state: () => ({ level, fps: Math.round(1 / pace) }) };
+  window.view3d = { hour, fly, point, hero, cam, renderer, world, scene, camera, place, draw, pause: (on) => { paused = on; }, hold: (n) => { locked = true; level = n; fit(); }, state: () => ({ level, fps: Math.round(1 / pace) }) };
   last = performance.now(); renderer.setAnimationLoop(step);
 })();

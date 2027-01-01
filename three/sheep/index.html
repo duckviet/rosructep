@@ -15,7 +15,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c4b20; fon
 header { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 14px 20px; pointer-events: none; }
 header > * { pointer-events: auto; }
 h1 a { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
-h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px #14240d; }
+h1 { margin: 0 auto 0 0; font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px #14240d; }
 #fps, #hint, .bar { background: #14240dc7; border-radius: 22px; }
 #fps { padding: 7px 14px; font-variant-numeric: tabular-nums; }
 .bar { display: flex; gap: 4px; padding: 5px; }
@@ -30,7 +30,7 @@ button[aria-pressed=true] { background: #fffdf8; color: #14240d; }
 #hint.seen { opacity: 0; }
 #daisy { position: fixed; left: -16px; top: -16px; width: 32px; height: 32px; pointer-events: none; filter: drop-shadow(0 2px 2px #0006); }
 #sorry { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 20px; }
-@media (max-width: 640px) { h1 span, #fps { display: none; } header { padding: 10px; } button, a.pill { padding: 6px 11px; } }
+@media (max-width: 640px) { h1 span, #fps { display: none; } header { padding: 10px; flex-wrap: wrap; justify-content: flex-end; } button, a.pill { padding: 6px 11px; } }
 </style>
 </head>
 <body>
@@ -38,6 +38,7 @@ button[aria-pressed=true] { background: #fffdf8; color: #14240d; }
 <header>
   <h1><a href="../index.html" title="All eight worlds"><img src="../../sheep.svg" alt="" width="40" height="40"><span>Sheep cursor 3D</span></a></h1>
   <span id="fps"></span>
+  <div id="hours" class="bar" role="group" aria-label="Hour"><button type="button" id="day">Day</button><button type="button" id="night">Night</button></div>
   <div id="views" class="bar" role="group" aria-label="Camera"><button type="button" id="orbit">From above</button><button type="button" id="behind">Behind</button></div>
   <div class="bar"><a class="pill" href="../../plain.html?pet=sheep">2D</a></div>
 </header>
@@ -47,14 +48,14 @@ button[aria-pressed=true] { background: #fffdf8; color: #14240d; }
 <svg id="daisy" viewBox="-16 -16 32 32" aria-hidden="true" hidden><g fill="#fffdf8"><ellipse id="p" cy="-9" rx="4" ry="6.5"/><use href="#p" transform="rotate(45)"/><use href="#p" transform="rotate(90)"/><use href="#p" transform="rotate(135)"/><use href="#p" transform="rotate(180)"/><use href="#p" transform="rotate(225)"/><use href="#p" transform="rotate(270)"/><use href="#p" transform="rotate(315)"/></g><circle r="5" fill="#f0b429"/></svg>
 <p id="sorry" hidden>This page needs WebGL, which this browser has switched off. The 2D version works without it.</p>
 <!-- raise v in every line when a script changes: a browser may otherwise join a new page to an old script -->
-<script src="../three.min.js?v=3"></script>
-<script src="../../sticker.js?v=3"></script>
-<script src="../../shiba.js?v=3"></script>
-<script src="../../sheep.js?v=3"></script>
-<script src="../../follow.js?v=3"></script>
-<script src="land.js?v=3"></script>
-<script src="flock.js?v=3"></script>
-<script src="world.js?v=3"></script>
-<script src="main.js?v=3"></script>
+<script src="../three.min.js?v=4"></script>
+<script src="../../sticker.js?v=4"></script>
+<script src="../../shiba.js?v=4"></script>
+<script src="../../sheep.js?v=4"></script>
+<script src="../../follow.js?v=4"></script>
+<script src="land.js?v=4"></script>
+<script src="flock.js?v=4"></script>
+<script src="world.js?v=4"></script>
+<script src="main.js?v=4"></script>
 </body>
 </html>

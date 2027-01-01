@@ -4,13 +4,16 @@
   const T = THREE, { sin, cos, PI, hypot, floor, round, abs, sqrt, min, max } = Math, TAU = PI * 2, { random, seedOf, height, track, marksNear, pondAt, shore, GLSL } = Land;
   const rgb = (hex) => { const c = new T.Color(hex); return `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(5))})`; };
   const CHUNK = 1200, FAR = 4300, HAZE = '#cbdcb6';
-  const shared = { time: { value: 0 }, ponds: { value: Array.from({ length: 4 }, () => new T.Vector4(1e7, 1e7, 1, 0)) }, hero: { value: new T.Vector3() }, heroEye: { value: new T.Vector3(0, 0, -1e9) }, poppy: { value: new T.Vector3(1e7, 1e7, 1) }, wet: { value: 0 }, fluffy: { value: 1 }, mirror: { value: 1 }, dapple: { value: 1 }, clouds: { value: 1 } };
+  const LAMPS = 4, shared = { night: { value: 0 }, lamps: { value: Array.from({ length: LAMPS }, () => new T.Vector4(0, 0, 0, 1)) }, time: { value: 0 }, ponds: { value: Array.from({ length: 4 }, () => new T.Vector4(1e7, 1e7, 1, 0)) }, hero: { value: new T.Vector3() }, heroEye: { value: new T.Vector3(0, 0, -1e9) }, poppy: { value: new T.Vector3(1e7, 1e7, 1) }, wet: { value: 0 }, fluffy: { value: 1 }, mirror: { value: 1 }, dapple: { value: 1 }, clouds: { value: 1 } };
+  // night: 0 by day, 1 by night; lamps: where one hangs, and how far it reaches
   // the sky for the sky itself and for the water that mirrors it
   const HEAVEN = `
     const vec3 SUN = vec3(0.67523, 0.61385, 0.40923);
     vec3 heaven(vec3 d) { vec3 c = mix(${rgb(HAZE)}, ${rgb('#6fae9f')}, pow(smoothstep(0.0, 0.75, d.y), 0.7)); vec2 q = d.xz / (d.y + 0.16) * 1.6 + vec2(time * 0.006, 0.0); float n = noise(q) * 0.55 + noise(q * 2.3) * 0.28 + noise(q * 5.1) * 0.17; c = mix(c, ${rgb('#fff8e6')}, 0.85 * smoothstep(0.5, 0.72, n) * smoothstep(0.02, 0.16, d.y)); return c + ${rgb('#ffe2a0')} * 0.45 * pow(max(dot(d, SUN), 0.0), 18.0); }`;
   const LOOK = `
-    uniform vec3 poppy; uniform float dapple, clouds;
+    uniform vec3 poppy; uniform float dapple, clouds, night; uniform vec4 lamps[${LAMPS}];
+    // what the night leaves of the light: blue, as in the flat version, and warm round the lamps
+    vec3 tone(vec3 w) { if (night < 0.01) return vec3(1.0); float k = 0.0; for (int i = 0; i < ${LAMPS}; i++) { float d = max(0.0, 1.0 - length((w - lamps[i].xyz) * vec3(1.0, 0.8, 1.0)) / lamps[i].w); k += d * d * (3.0 - 2.0 * d); } return mix(vec3(1.0), mix(vec3(0.115, 0.175, 0.44), vec3(1.0, 0.80, 0.50), 1.0 - exp(-1.7 * k)) + vec3(0.55, 0.28, 0.02) * k * k, night); }
     // shade of branches nobody sees, here and there on the meadow, rocking in the wind
     float branches(vec2 p) { float k = dapple * smoothstep(0.56, 0.72, noise(p / 330.0 + 17.0)); if (k < 0.01) return 1.0; vec2 q = p + 5.0 * vec2(sin(time * 0.9 + p.y * 0.008), cos(time * 0.7 + p.x * 0.01)); float l = noise(q / 21.0) * 0.55 + noise(vec2(q.x + q.y, q.y - q.x) / 15.0) * 0.45; return 1.0 - 0.42 * k * smoothstep(0.56, 0.44, l); }
     // the shadows of clouds, as in the flat version: a few wide ones drifting one way, whole inside, frayed at the rim. 0 in the shade, 1 in the sun
@@ -32,8 +35,9 @@
       Object.assign(s.uniforms, shared, opts.userData?.uniforms); const top = `${GLSL}${LOOK}\n${vars}\n`; s.vertexShader = top + s.vertexShader; s.fragmentShader = top + s.fragmentShader;
       if (normal) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', normal); if (move) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', move);
       s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + tint); for (const [a, b] of pieces) s.fragmentShader = s.fragmentShader.replace(a, b);
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight ${opts.userData?.glows ? '= mix(outgoingLight, diffuseColor.rgb * (diffuseColor.r > 0.3 ? 1.5 : 0.3), night)' : '*= tone(cameraPosition - vViewPosition * mat3(viewMatrix))'};\n#include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => vars + normal + move + tint + pieces; m.made = [opts, { vars, normal, move, tint, pieces }]; return m;
+    m.customProgramCacheKey = () => vars + normal + move + tint + pieces + !!opts.userData?.glows; m.made = [opts, { vars, normal, move, tint, pieces }]; return m;
   }
   const oneSide = ['#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;']; // leaves are lit alike from both sides
   // what is large and stands between the camera and the sheep, a tree or a mill, opens up: a fine grid of holes, whole round the sheep. What is small, a friend or a bush, only does when it is right before the eye
@@ -105,10 +109,14 @@
     const d = onBall(r), k = R * (0.6 + 0.34 * sqrt(r())), j = () => (r() - 0.5) * 1.5, up = d[1] * 0.5 + 0.5; // some deep inside and dark, most at the rim
     return [x + d[0] * k, y + d[1] * k * 0.82, z + d[2] * k, [d[0], d[1] + 0.3, d[2]], size * (0.7 + r() * 0.6), colours[floor(r() * colours.length)], (0.5 + 0.55 * up) * (0.45 + 0.6 * k / R), [d[0] + j(), d[1] * 0.8 + 0.35 + j(), d[2] + j()], (r() - 0.5) * 2.2];
   })));
-  const oak = () => keep('oak', () => { const r = random(8), B = [[0, 250, 0, 84], [-88, 208, 14, 62], [86, 212, 8, 64], [10, 206, 80, 60], [-8, 210, -78, 60], [-48, 288, 26, 52], [50, 292, -14, 54]];
+  const oak = (gold) => keep('oak' + !!gold, () => { const r = random(8), B = [[0, 250, 0, 84], [-88, 208, 14, 62], [86, 212, 8, 64], [10, 206, 80, 60], [-8, 210, -78, 60], [-48, 288, 26, 52], [50, 292, -14, 54]];
     const W = '#8a705a', wood = T.mergeGeometries([limb([[2, -16, 0, 25], [-1, 18, 1, 21], [5, 58, -3, 18], [1, 96, 2, 16], [10, 140, -2, 11], [4, 200, 4, 6]], W, 3, 5, 20),
       limb([[3, 74, 0, 12], [-24, 112, 4, 10.5], [-46, 142, 6, 8.5], [-82, 200, 16, 4]], W, 4), limb([[3, 84, 0, 12], [28, 116, -2, 10], [44, 152, 8, 8], [80, 204, 6, 4]], W, 5), limb([[2, 92, 2, 10], [-4, 124, 26, 8.5], [10, 158, 42, 6.5], [8, 200, 70, 3]], W, 6), limb([[4, 88, -2, 10], [12, 122, -24, 8.5], [-6, 156, -40, 6.5], [-4, 204, -66, 3]], W, 7), limb([[-33, 124, 5, 5.5], [-58, 138, -8, 4], [-84, 168, -22, 2]], W, 8, 0, 8), limb([[37, 136, 3, 5], [62, 146, 22, 3.6], [84, 176, 30, 2]], W, 9, 0, 8)]);
-    return { bark: wood, solid: T.mergeGeometries([...B.map(([x, y, z, R]) => { const e = new T.IcosahedronGeometry(R * 0.72, 1); e.scale(1, 0.82, 1); return piece(e, '#1d3315', [x, y, z]); })]), leaf: crown(r, B, 0.075, 27, ['#4c7a2e', '#5f8f38', '#3e6a28', '#79a244']) }; });
+    return { bark: wood, solid: T.mergeGeometries([...B.map(([x, y, z, R]) => { const e = new T.IcosahedronGeometry(R * 0.72, 1); e.scale(1, 0.82, 1); return piece(e, gold ? '#6b4716' : '#1d3315', [x, y, z]); })]), leaf: gold ? crown(r, B, 0.16, 19, ['#a8741f', '#cf9630', '#8a5d1b', '#e6b84c']) : crown(r, B, 0.075, 27, ['#4c7a2e', '#5f8f38', '#3e6a28', '#79a244']) }; });
+  // a paper lantern on its string, and where eleven of them hang under the boughs of the great oak: x, height, z, in units of the tree
+  const lantern = () => keep('lantern', () => { const e = new T.SphereGeometry(15, 16, 12); e.scale(1, 1.18, 1); return T.mergeGeometries([piece(e, '#f2893a', [0, 0, 0], (x, y) => (0.62 + 0.38 * Land.smooth(17, 2, abs(y))) * (abs(y) % 6 < 1.1 ? 0.72 : 1)), ...[17, -17].map((y) => piece(new T.CylinderGeometry(7, 7, 4, 12), '#4a3322', [0, y, 0])), piece(new T.CylinderGeometry(0.8, 0.8, 76, 5), '#4a3322', [0, 56, 0])]); });
+  const paper = lit({ vertexColors: true, userData: { glows: true } }, { vars: 'uniform vec3 heroEye;', move: 'vec3 transformed = position; transformed.x += 0.06 * (position.y - 90.0) * sin(time * 1.2 + modelMatrix[3].x); transformed.z += 0.04 * (position.y - 90.0) * sin(time * 0.9 + modelMatrix[3].z);', tint: EYE });
+  const HUNG = [[-96, 128, 22], [-62, 112, 58], [-16, 126, 92], [44, 108, 72], [92, 130, 36], [104, 116, -18], [60, 126, -62], [4, 110, -88], [-54, 130, -60], [-104, 114, -26], [-40, 98, 20]];
   const bush = (n) => keep('bush' + n, () => { // a heap of uneven lumps, a few shoots above it
     const r = random(20 + n), C = [['#4a7a3b', '#5f9148', '#3a6430'], ['#5f8c38', '#7ba647', '#4c7630'], ['#6d8f45', '#55803a', '#88a552']][n], B = [[0, 15, 0, 24]]; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + r(), d = 15 + r() * 13, R = 11 + r() * 9; B.push([cos(a) * d, R * 0.55 + r() * 9, sin(a) * d * 0.85, R]); }
     const shoots = Array.from({ length: 12 }, () => { const a = r() * TAU, d = r() * 20, out = [cos(a), sin(a)]; return [out[0] * d, 22 + r() * 9 - d * 0.35, out[1] * d, [out[0], 1, out[1]], 13 + r() * 9, C[1], 1.05, [out[0] * 0.5, 1, out[1] * 0.5], r() * 6, 0.75]; });
@@ -226,10 +234,11 @@
   function furnish(m, group, r) {
     const put = (made, x, z, s = 1, turn = r() * TAU, sink = 0) => { const o = new T.Group(); for (const [k, mat] of dress(made, s)) { const q = new T.Mesh(made[k], mat); q.castShadow = k !== 'leaf' || !made.dense; q.receiveShadow = true; o.add(q); } o.position.set(m.x + x, height(m.x + x, m.z + z) - sink, m.z + z); o.rotation.y = turn; o.scale.setScalar(s); group.add(o); return o; };
     const solid = (x, z, R) => group.userData.walls.push([m.x + x, m.z + z, R]), live = group.userData.live;
-    if (m.kind === 'windmill') { put(tower(), 0, 0, 1, 0.35, 8); solid(0, 0, 74); const s = new T.Mesh(sails(), things), hub = new T.Group(); s.castShadow = true; hub.rotation.y = 0.35; hub.position.set(m.x + sin(0.35) * 64, height(m.x, m.z) + 254, m.z + cos(0.35) * 64); hub.add(s); group.add(hub); live.push((t) => { s.rotation.z = -t * 0.55; }); for (const [x, z] of [[-190, 60], [-230, 118], [170, 90]]) { put(bale(), x, z, 1, r() * 3); solid(x, z, 36); } }
+    if (m.kind === 'windmill') { const y = height(m.x, m.z); group.userData.lamps.push([m.x + 40, y + 60, m.z + 110, 330]); for (const [h, k] of [[112, 52], [178, 46]]) group.userData.halos.push([m.x + sin(0.35) * k, y + h - 8, m.z + cos(0.35) * k, 60]); put(tower(), 0, 0, 1, 0.35, 8); solid(0, 0, 74); const s = new T.Mesh(sails(), things), hub = new T.Group(); s.castShadow = true; hub.rotation.y = 0.35; hub.position.set(m.x + sin(0.35) * 64, height(m.x, m.z) + 254, m.z + cos(0.35) * 64); hub.add(s); group.add(hub); live.push((t) => { s.rotation.z = -t * 0.55; }); for (const [x, z] of [[-190, 60], [-230, 118], [170, 90]]) { put(bale(), x, z, 1, r() * 3); solid(x, z, 36); } }
     if (m.kind === 'hay') for (const [x, z] of [[-170, -60], [-20, -110], [130, -50], [-100, 70], [70, 80], [215, 60]]) { put(bale(), x, z, 0.95 + r() * 0.15, r() * 3); solid(x, z, 36); }
     if (m.kind === 'stones') for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2, x = cos(a) * 200, z = sin(a) * 200; put(slab(i * 3 % 4), x, z, 1, -a + PI / 2 + (r() - 0.5) * 0.3); solid(x, z, 27); }
-    if (m.kind === 'oak') { put(oak(), 0, 0, 1.15, 0); solid(0, 0, 32); }
+    if (m.kind === 'oak') { const s = 1.75, y = height(m.x, m.z); put(oak(true), 0, 0, s, 0); solid(0, 0, 46); group.userData.lamps.push([m.x, y + 120, m.z, 620]);
+      for (const [a, b, c] of HUNG) { const o = new T.Mesh(lantern(), paper); o.position.set(m.x + a * s, y + b * s, m.z + c * s); o.castShadow = true; group.add(o); group.userData.halos.push([m.x + a * s, y + b * s, m.z + c * s, 74]); } }
     if (m.kind === 'pines') { const list = []; for (let k = 0; k < 500 && list.length < 26; k++) { const a = r() * TAU, d = sqrt(r()) * m.r, x = cos(a) * d, z = sin(a) * d; if (list.every((q) => hypot(q[0] - x, q[1] - z) > 104)) { list.push([x, z]); put(pine(floor(r() * 3)), x, z, 0.85 + r() * 0.4); solid(x, z, 15); } } }
     if (m.kind === 'pond') {
       const c = new T.CircleGeometry(m.r * 1.22, 48); c.rotateX(-PI / 2); const w = new T.Mesh(c, water); w.position.set(m.x, m.level, m.z); w.receiveShadow = true; group.add(w);
@@ -248,16 +257,26 @@
 
   g.World = class {
     constructor(scene) {
-      this.scene = scene; this.groups = new Map(); scene.fog = new T.Fog(HAZE, 1300, FAR); this.sun = [0.66, 0.6, 0.4]; this.live = []; this.walls = [];
+      this.scene = scene; this.groups = new Map(); scene.fog = new T.Fog(HAZE, 1300, FAR); this.sun = [0.66, 0.6, 0.4]; this.live = []; this.walls = []; this.lamps = [];
       scene.add(new T.HemisphereLight('#e8f2e0', '#55683a', 1.55)); const l = this.light = new T.DirectionalLight('#ffe9bd', 2.9); l.castShadow = true; Object.assign(l.shadow.camera, { left: -760, right: 760, top: 760, bottom: -760, near: 100, far: 3600 }); l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.0006; l.shadow.normalBias = 1.6; scene.add(l, l.target);
       this.plants = [plants(30000, 1250, 0, 1, blades(5, 0.85, 1), GRASS.replaceAll('GROWN', '1.0')), plants(34000, 3300, 560, 2, blades(5, 2.6, 2), GRASS.replaceAll('GROWN', '2.0')), plants(20000, 1900, 0, 3, petals(), FLOWER)]; scene.add(...this.plants);
-      const sky = this.sky = new T.Mesh(new T.SphereGeometry(6000, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { time: shared.time }, vertexShader: 'varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `varying vec3 at; ${GLSL.replace('uniform vec4 ponds[4];', '').replace(/float shore[\s\S]*$/, '')} ${HEAVEN} void main() { gl_FragColor = vec4(heaven(normalize(at)), 1.0);
+      const sky = this.sky = new T.Mesh(new T.SphereGeometry(6000, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { time: shared.time, night: shared.night }, vertexShader: 'varying vec3 at; void main() { at = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float night; varying vec3 at; ${GLSL.replace('uniform vec4 ponds[4];', '').replace(/float shore[\s\S]*$/, '')} ${HEAVEN} void main() { gl_FragColor = vec4(heaven(normalize(at)), 1.0);
+          if (night > 0.0) { vec3 d = normalize(at); vec3 n = mix(vec3(0.33, 0.40, 0.50), vec3(0.20, 0.29, 0.50), smoothstep(0.0, 0.16, d.y)); n = mix(n, vec3(0.07, 0.12, 0.30), smoothstep(0.1, 0.7, d.y)); vec2 c = d.xz / (d.y + 0.16) * 1.6 + vec2(time * 0.006, 0.0); float h = noise(c) * 0.55 + noise(c * 2.3) * 0.28 + noise(c * 5.1) * 0.17; h = smoothstep(0.5, 0.72, h) * smoothstep(0.02, 0.16, d.y); n = mix(n, vec3(0.34, 0.42, 0.62), 0.55 * h);
+            vec2 g = vec2(atan(d.x, d.z), d.y) * 62.0, q = fract(g) - 0.5; float k = hash(floor(g) + 5.0); q -= (vec2(fract(k * 91.0), fract(k * 57.0)) - 0.5) * 0.6; n += vec3(1.0, 0.95, 0.82) * step(0.82, k) * smoothstep(0.10, 0.02, length(q)) * smoothstep(0.03, 0.12, d.y) * (1.0 - h) * (0.7 + 0.3 * sin(time * 2.0 + k * 90.0));
+            float m = distance(d, normalize(vec3(-0.30, 0.17, -0.9))); n += vec3(0.26, 0.26, 0.24) * smoothstep(0.30, 0.03, m) * 0.8; n = mix(n, vec3(1.0, 0.95, 0.80) * (0.86 + 0.14 * noise(d.xy * 70.0)), smoothstep(0.040, 0.037, m)); gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(n, vec3(2.2)), night); }
           #include <colorspace_fragment>
         }` })); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+      // by night: a glow round every lamp, and fireflies over the grass
+      const r = random(77), glow = (n, vertex) => { const q = new T.PlaneGeometry(2, 2), G = new T.InstancedBufferGeometry(); G.index = q.index; G.setAttribute('position', q.attributes.position); const at = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); at.setUsage(T.DynamicDrawUsage); G.setAttribute('seat', at); G.instanceCount = 0; const m = new T.Mesh(G, new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, uniforms: shared, vertexShader: `${GLSL} attribute vec4 seat; uniform vec3 hero; varying vec2 q; varying float a; void main() { q = position.xy; ${vertex} gl_Position = projectionMatrix * v; }`,
+        fragmentShader: `uniform float night; varying vec2 q; varying float a; void main() { float d = 1.0 - length(q); if (d <= 0.0) discard; gl_FragColor = vec4(mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.72, 0.28), d) * (0.22 * d * d + 0.5 * smoothstep(0.72, 1.0, d)) * a * night, 1.0);
+          #include <colorspace_fragment>
+          gl_FragColor.a = 0.0; }` })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return m; };
+      this.halos = glow(120, 'a = 0.9 + 0.1 * sin(time * 5.0 + seat.x); vec4 v = viewMatrix * vec4(seat.xyz, 1.0); v.xyz *= 1.0 - 30.0 / length(v.xyz); v.xy += position.xy * seat.w;');
+      this.flies = glow(70, 'vec2 p = seat.xy * 1400.0 + 48.0 * sin(time * vec2(0.5, 0.4) * (0.6 + seat.w) + seat.wx * 40.0); p = mod(p - hero.xz, 1400.0) - 700.0 + hero.xz; a = 1.6 * smoothstep(-0.2, 0.7, sin(time * (1.1 + seat.w) + seat.x * 50.0)); vec4 v = viewMatrix * vec4(p.x, land(p) + 24.0 + 80.0 * seat.z + 14.0 * sin(time * 0.9 + seat.y * 40.0), p.y, 1.0); v.xy += position.xy * 11.0;'); const at = this.flies.geometry.attributes.seat.array; for (let i = 0; i < at.length; i++) at[i] = r(); this.flies.geometry.instanceCount = 70;
     }
     quality(k) { this.share = k; }
-    add(key, make) { const q = new T.Group(); q.userData = { live: [], walls: [] }; make(q); this.scene.add(q); this.groups.set(key, q); this.live = null; }
+    add(key, make) { const q = new T.Group(); q.userData = { live: [], walls: [], lamps: [], halos: [] }; make(q); this.scene.add(q); this.groups.set(key, q); this.live = null; }
     drop(key, q) { this.scene.remove(q); q.traverse((o) => { if (o.geometry && (o.material === ground || o.material === water)) o.geometry.dispose(); }); this.groups.delete(key); this.live = null; } // the rest is shared
     around(x, z, all) { // make what is near and missing (one piece a frame, unless `all`), nearest first
       const want = [], cx = floor(x / CHUNK), cz = floor(z / CHUNK), n = Math.ceil(FAR / CHUNK), keepers = new Set();
@@ -265,12 +284,14 @@
       const marks = marksNear(x, z, FAR + 500); for (const m of marks) { const d = hypot(m.x - x, m.z - z); if (this.groups.has(m.key)) keepers.add(m.key); else if (d < FAR) want.push([d, m.key, (q) => furnish(m, q, random(seedOf(m.x | 0, m.z | 0, 9)))]); }
       for (const [key, q] of this.groups) if (!keepers.has(key)) this.drop(key, q);
       want.sort((a, b) => a[0] - b[0]).slice(0, all ? 1e9 : 1).forEach(([, key, make]) => this.add(key, make));
-      if (!this.live) { this.live = []; this.walls = []; for (const q of this.groups.values()) { this.live.push(...q.userData.live); this.walls.push(...q.userData.walls); } }
+      if (!this.live) { this.live = []; this.walls = []; this.lamps = []; const halos = []; for (const { userData: u } of this.groups.values()) { this.live.push(...u.live); this.walls.push(...u.walls); this.lamps.push(...u.lamps); halos.push(...u.halos); } const G = this.halos.geometry, a = G.attributes.seat; G.instanceCount = min(halos.length, a.count); halos.slice(0, a.count).forEach((h, i) => a.setXYZW(i, ...h)); a.needsUpdate = true; }
       marks.sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z)); const wet = marks.filter((m) => m.kind === 'pond'), red = marks.find((m) => m.kind === 'poppies');
       shared.ponds.value.forEach((v, i) => (wet[i] ? v.set(wet[i].x, wet[i].z, wet[i].r, wet[i].level) : v.set(1e7, 1e7, 1, 0))); shared.poppy.value.set(...(red ? [red.x, red.z, red.r] : [1e7, 1e7, 1]));
     }
     push(x, z, R) { for (const [a, b, r] of this.walls) { const dx = x - a, dz = z - b, d = hypot(dx, dz), k = r + R; if (d < k && d > 0) { x = a + dx / d * k; z = b + dz / d * k; } } return [x, z]; } // round trees and walls, not through them
     update(t, hero, centre, camera, wet) {
+      const dark = shared.night.value, far = (l) => hypot(l[0] - centre[0], l[2] - centre[1]), near = [...this.lamps].sort((a, b) => far(a) - far(b)), end = near[LAMPS] ? far(near[LAMPS]) : 1e9; shared.lamps.value.forEach((v, i) => { const l = near[i]; if (l) v.set(l[0], l[1], l[2], max(1, l[3] * min(1, (end - far(l)) / 400))); else v.set(0, -1e6, 0, 1); }); // the last one fades, so that none comes on at once
+      this.halos.visible = this.flies.visible = dark > 0.02; this.scene.fog.color.set(HAZE).lerp(this.mist ??= new T.Color('#54667f'), dark);
       shared.time.value = t; shared.hero.value.set(...hero); shared.wet.value += ((wet ? 1 : 0) - shared.wet.value) * 0.1; shared.heroEye.value.set(hero[0], hero[1] + 30, hero[2]).applyMatrix4(camera.matrixWorldInverse);
       const view = sides(camera); for (const p of this.plants) { p.centre.x = centre[0]; p.centre.y = centre[1]; p.cull(view, this.share); } for (const f of this.live) f(t);
       const s = 6, x = round(centre[0] / s) * s, z = round(centre[1] / s) * s, y = height(x, z); this.light.target.position.set(x, y, z); this.light.position.set(x + this.sun[0] * 1900, y + this.sun[1] * 1900, z + this.sun[2] * 1900); this.sky.position.copy(camera.position);

@@ -16,12 +16,12 @@
   const known = new Map();
   function mark(i, j) {
     const key = `${i},${j}`; if (known.has(key)) return known.get(key);
-    let m = null;
+    let m = i || j ? null : { key, x: -270, z: -430, kind: 'oak', r: 200 }; // the great oak, in sight of the start
     if (i || j) {
       const r = random(seedOf(i, j, 5)); m = { key, x: i * STEP[0] + (r() - 0.5) * 500, z: j * STEP[1] + (r() - 0.5) * 400, kind: NEAR[key] || KINDS[Math.floor(r() * KINDS.length)] };
       m.r = SIZE[m.kind]; const way = m.z - track(m.x), clear = m.r * 1.25 + 60; if (abs(way) < clear) m.z = track(m.x) + (way < 0 ? -clear : clear); // off the track
-      m.level = hills(m.x, m.z) - 6;
     }
+    m.level = hills(m.x, m.z) - 6;
     known.set(key, m); return m;
   }
   function marksNear(x, z, reach) { const out = []; for (let j = round((z - reach) / STEP[1]) - 1; j <= round((z + reach) / STEP[1]) + 1; j++) for (let i = round((x - reach) / STEP[0]) - 1; i <= round((x + reach) / STEP[0]) + 1; i++) { const m = mark(i, j); if (m && hypot(m.x - x, m.z - z) < reach) out.push(m); } return out; }

@@ -30,7 +30,7 @@
         void main() {
           vec3 o = cameraPosition, d = normalize(vW - o); float t = 1e5, end = 0.0; for (int k = 0; k < 10; k++) { vec3 w = uBalls[k].xyz - o; float m = dot(w, d), r = uBalls[k].w + 4.0 * uPx * m, h = r * r - dot(w, w) + m * m; on[k] = h > 0.0; if (h > 0.0) { h = sqrt(h); t = min(t, m - h); end = max(end, m + h); } } if (end == 0.0) discard; float least = 1e3, when = t; bool hit = false;
           for (int i = 0; i < 52; i++) { float s = body(o + d * t); if (s / t < least) { least = s / t; when = t; } if (s < 0.12) { hit = true; break; } t += max(s * 0.92, 0.1); if (t > end) break; }
-          float px = uPx, rim = least / px; if (!hit && rim > 3.4) discard; float at = hit ? t : when + 26.0; vec4 clip = projectionMatrix * viewMatrix * vec4(o + d * at, 1.0); gl_FragDepth = clip.z / clip.w * 0.5 + 0.5; if (!hit) { float a = smoothstep(3.4, 2.4, rim); gl_FragColor = vec4(vec3(1.0, 0.992, 0.972) * a, a); return; }
+          float px = uPx, rim = least / px; if (!hit && rim > 3.4) discard; float at = hit ? t : when + 26.0; vec4 clip = projectionMatrix * viewMatrix * vec4(o + d * at, 1.0); gl_FragDepth = clip.z / clip.w * 0.5 + 0.5; if (!hit) { float a = smoothstep(3.4, 2.4, rim); gl_FragColor = vec4(mix(vec3(1.0, 0.992, 0.972), vec3(0.84, 0.87, 1.0), night) * a, a); return; }
           vec3 p = o + d * t; vec2 e = vec2(0.35, -0.35); vec3 n = normalize(e.xyy * body(p + e.xyy) + e.yyx * body(p + e.yyx) + e.yxy * body(p + e.yxy) + e.xxx * body(p + e.xxx));
           vec3 q = local(p), b = p - uMid, k = vec3(dot(b, uTx), dot(b, uTy), dot(b, uTz)); float dh = head(p), dl = legs(p), dt = tail(p), dk = trunk(p), de = ears(p), ds = scarf(p), all = min(min(min(dh, dl), min(dt, dk)), min(de, ds)); bool face = dh <= all + 0.01;
           vec2 uv = face || de <= all + 0.01 ? vec2(q.x + q.z * 0.5, q.y) : vec2(k.z + k.x * 0.4, k.y + k.x * 0.3); vec4 w = dab(uv + 40.0, px * t, 0.36); uv -= w.xy * 0.8; float fray = 0.34 * (w.z - 0.5) + 0.20 * (noise(uv / 5.0) - 0.5); vec3 A = ${C('#b98658')}, B = ${C('#e2bd8c')}, D = ${C('#f6dcb0')}, E = ${C('#ffeccb')}, mark = vec3(-1.0); int coat = 0; /* 0 fur, 1 sandy back, 2 cream */
@@ -44,7 +44,7 @@
           else if (dt < dk) { if (min(rod(p, 21), rod(p, 22)) < 0.5 + 3.0 * fray) { A = ${C('#33201d')}; B = ${C('#4a3029')}; D = ${C('#5f4036')}; E = ${C('#8a6250')}; } else if (n.y > 0.35 + fray) coat = 1; }
           else { float up = dot(n, uTy); if (up > 0.38 + 0.8 * fray) coat = 1; else if (up < -0.55 + 0.6 * fray || dot(n, uBib) > 0.58 + 0.6 * fray) coat = 2; }
           if (coat == 1) { A = ${C('#a86f3f')}; B = ${C('#cf9a5d')}; D = ${C('#eac48c')}; E = ${C('#fadfae')}; } if (coat == 2) { A = ${C('#c39a78')}; B = ${C('#ecd0aa')}; D = ${C('#fff8ea')}; E = ${C('#fffdf6')}; }
-          float L = dot(n, SUN) * 0.46 + 0.52 + 0.55 * fray - 0.22 * smoothstep(0.35, 0.6, shade(fox.xy)); vec3 c = tone(A, B, D, E, L); c *= 0.97 + 0.06 * w.z; if (mark.r >= 0.0) c = mark; gl_FragColor = vec4(c, 1.0);
+          float L = dot(n, SUN) * 0.46 + 0.52 + 0.55 * fray - 0.22 * smoothstep(0.35, 0.6, shade(fox.xy)); vec3 c = tone(A, B, D, E, L); c *= 0.97 + 0.06 * w.z; if (mark.r >= 0.0) c = mark; gl_FragColor = vec4(c * mix(moonlit(vec3(fox.x, 0.0, fox.y)), vec3(1.0), 0.35), 1.0); // the night takes less of the fox, so that it is always found
         }`, this.u, { transparent: true, premultipliedAlpha: true, side: T.DoubleSide });
       this.mesh = new T.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh);
     }
