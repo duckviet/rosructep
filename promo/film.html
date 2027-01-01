@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!-- The introduction film, drawn frame by frame: open it with a server and it plays; make.cjs turns it into promo.mp4. All times are in beats of the music (score.py). -->
+<html lang="en"><meta charset="utf-8"><title>Pet Cursor, the film</title>
+<style>@font-face { font-family: Bagel; src: url(../home/bagel-fat-one-400-latin.woff2); } @font-face { font-family: Baloo; font-weight: 400 800; src: url(../home/baloo-2-latin.woff2); } body { margin: 0; background: #111; } canvas { display: block; width: 100vw; }</style>
+<canvas id="film" width="1920" height="1080"></canvas>
+<script src="../pets.js"></script><script src="../sticker.js"></script><script src="../shiba.js"></script><script src="../koi.js"></script><script src="../sheep.js"></script><script src="../bird.js"></script><script src="../octopus.js"></script><script src="../penguin.js"></script><script src="../fennec.js"></script><script src="../gibbon.js"></script><script src="../follow.js"></script>
+<script>
+'use strict';
+const W = 1920, H = 1080, FPS = 60, BEAT = 60 / 128, BEATS = 80, FRAMES = Math.round(BEATS * BEAT * FPS), INK = '#2b1b14', PAPER = '#fffdf8';
+const c = document.getElementById('film').getContext('2d'), { min, max, sin, cos, PI, hypot, abs } = Math, TAU = PI * 2;
+const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), out = (u) => 1 - (1 - clamp(u)) ** 4, both = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, back = (u) => { u = clamp(u) - 1; return 1 + 2.7 * u ** 3 + 1.7 * u * u; };
+const pop = (b, at, long = 0.7) => back((b - at) / long), KEYS = Object.keys(PETS), pics = {};
+
+// ---- the pointer: where it is at every beat; it is one unbroken line through the film
+const CLICKS = [14.2, 15.8], PATH = [[-1, 960, -200], [0, 960, -160], [0.9, 960, 430], [4, 960, 430], [6.6, 960, 450], [7.2, 960, 420], [7.8, 960, 420], [8.8, 1500, 300], [9.8, 1640, 640], [10.8, 1050, 800], [11.8, 420, 560], [12.8, 760, 250], [13.8, 1240, 420], [15.8, 1240, 420]];
+const WORLDS = KEYS.map((key, i) => { const b = 16 + 4 * i, right = i % 2 === 0; // the words stand at the left, then at the right
+  PATH.push([b + 0.3, ...PATH.at(-1).slice(1)], [b + 1.1, right ? 1000 : 900, 260 + 60 * (i % 3)], [b + 2.1, right ? 1500 : 420, 510], [b + 3.8, right ? 1500 : 420, 510]); CLICKS.push(b + 3.8); return { key, b, right }; });
+PATH.push([48, 420, 510], [64, 960, -120], [64.6, 960, -120], [66, 300, 700], [67.4, 1640, 690], [69.5, 1560, 590], [71.6, 1345, 684], [76, 1345, 684], [80, 1345, 684]); CLICKS.push(72);
+function pointer(b) {
+  let i = 0; while (i < PATH.length - 2 && b >= PATH[i + 1][0]) i++; const p = PATH[i], q = PATH[i + 1], u = clamp((b - p[0]) / (q[0] - p[0])), d = q[0] - p[0];
+  const slope = (j, a) => { const l = PATH[j - 1], n = PATH[j + 1], m = PATH[j]; return !l || !n || (l[1] === m[1] && l[2] === m[2]) || (n[1] === m[1] && n[2] === m[2]) ? 0 : (n[a] - l[a]) / (n[0] - l[0]); };
+  return [1, 2].map((a) => { const s = slope(i, a) * d, e = slope(i + 1, a) * d; return (2 * u ** 3 - 3 * u * u + 1) * p[a] + (u ** 3 - 2 * u * u + u) * s + (3 * u * u - 2 * u ** 3) * q[a] + (u ** 3 - u * u) * e; });
+}
+function arrow(x, y, size = 1, tilt = 0) {
+  c.save(); c.translate(x, y); c.rotate(tilt); c.scale(size, size); c.lineJoin = 'round'; const P = new Path2D('M0 0V64L15 50 25 73 37 68 27 45H47Z');
+  c.shadowColor = '#0005'; c.shadowBlur = 12; c.shadowOffsetY = 6; c.strokeStyle = PAPER; c.lineWidth = 13; c.stroke(P); c.shadowColor = 'transparent'; c.fillStyle = INK; c.fill(P); c.restore();
+}
+function rings(b) { for (const k of CLICKS) { const u = (b - k) / 1.1; if (u <= 0 || u >= 1) continue; const [x, y] = pointer(k); c.save(); c.globalAlpha = 1 - u; c.strokeStyle = PAPER; c.lineWidth = 14 * (1 - u) + 2; c.beginPath(); c.arc(x, y, 30 + 130 * out(u), 0, TAU); c.stroke(); c.restore(); } }
+const pressed = (b) => { let k = 0; for (const q of CLICKS) k = max(k, 1 - abs(b - q) / 0.28); return clamp(k); };
+
+// ---- the animals run after it with the game's own Follow; every step is worked out beforehand
+function run({ key, from, a, z, aim, acts = [], size = 4.2, yaw }) {
+  const Pet = window[PETS[key].name], scale = Pet.scale * size, f = new Follow(Pet, ...from, scale), steps = [], first = Math.round(a * BEAT * FPS), last = Math.round(z * BEAT * FPS), todo = [...acts]; if (yaw !== undefined) f.yaw = yaw;
+  for (let i = first; i <= last; i++) { const b = i / FPS / BEAT, [x, y] = aim(b); if (hypot(x - f.px, y - f.py) > 1) f.still = 0; f.px = x; f.py = y; if (todo.length && b >= todo[0][0]) f.play(todo.shift()[1]); const s = f.update(1 / FPS); steps.push({ pose: s.pose, x: s.x, y: s.y }); }
+  return { Pet, scale, first, steps };
+}
+function show(r, frame) { const s = r.steps[clamp(frame - r.first, 0, r.steps.length - 1)]; pet(r.Pet, s.pose, s.x, s.y, r.scale); }
+const own = Object.assign(document.createElement('canvas'), { width: 1500, height: 1500 }).getContext('2d'); // each on a sheet of its own first: edge and shadow are drawn beneath what is there
+function pet(Pet, pose, x, y, k) { own.setTransform(1, 0, 0, 1, 0, 0); own.clearRect(0, 0, 1500, 1500); own.setTransform(k, 0, 0, k, 750, 750); Pet.draw(own, pose); c.drawImage(own.canvas, x - 750, y - 750); }
+const hero = run({ key: 'shiba', from: [-420, 760], a: 7, z: 21.5, aim: pointer, acts: [[14.2, 'pawLeft'], [18.6, 'bark']], yaw: 1.2 });
+const ACT = { shiba: 'bark', koi: 'jump', sheep: 'hop', swallow: 'climb', octopus: 'hello', penguin: 'happy', fennec: 'pounce', gibbon: 'sway' };
+for (const w of WORLDS) w.run = w.key === 'shiba' ? hero
+  : run({ key: w.key, from: [w.right ? -260 : W + 260, 640], a: w.b, z: w.b + 5.5, aim: pointer, acts: [[w.b + 2.5, ACT[w.key]]], yaw: w.right ? 1.4 : -1.4, size: w.key === 'gibbon' ? 3.4 : 4.2 });
+const crowd = KEYS.map((key, i) => { const x = 165 + i * 225, y = key === 'gibbon' ? 890 : 930, side = i < 4 ? -1 : 1, r = window[PETS[key].name].reach * window[PETS[key].name].scale * 2.6;
+  const r2 = run({ key, from: [side < 0 ? -200 - 240 * (3 - i) : W + 200 + 240 * (i - 4), y], a: 64, z: 80.2, size: 2.6, yaw: -side * 1.4, acts: [[72 + 0.09 * abs(i - 4), window[PETS[key].name].on.soft]],
+    aim: (b) => { const [px, py] = pointer(b), k = both((b - 68) / 2), tx = px - x, ty = py - y, l = hypot(tx, ty) || 1; return [x + tx / l * r * (0.5 + 0.5 * k) + (1 - k) * 60 * sin(b * 2 + i), y + ty / l * r * 0.35]; } });
+  r2.steps.forEach((s, n) => { const k = both((n / FPS / BEAT - 2.5) / 3); s.x += (x - s.x) * k; s.y += (y - s.y) * k; }); return r2; }); // they end in one even row
+
+// ---- words
+function words(text, x, y, size, b, at, { gap = 0.5, align = 'center', fill = INK, edge = 0, gone = 1e9, font = 'Bagel', weight = 400 } = {}) { // each word jumps up on its own beat
+  c.save(); c.font = `${weight} ${size}px ${font}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; const list = text.split(' '), sp = c.measureText(' ').width, wide = list.map((w) => c.measureText(w).width), all = wide.reduce((a, w) => a + w + sp, -sp); let X = align === 'center' ? x - all / 2 : align === 'right' ? x - all : x;
+  const passes = edge ? [0, 1] : [1], place = list.map((_, i) => { const p = X; X += wide[i] + sp; return p; });
+  for (const pass of passes) list.forEach((w, i) => { const u = (b - at - i * gap) / 0.75; if (u <= 0) return; const bye = clamp((b - gone - i * 0.08) / 0.5); if (bye >= 1) return; const k = back(u) * (1 - bye * bye);
+    c.save(); c.translate(place[i] + wide[i] / 2, y - size * 0.35 + (1 - out(u)) * size * 0.7); c.rotate((1 - back(u)) * 0.12); c.scale(max(0, k), max(0, k)); if (pass) { c.fillStyle = fill; c.fillText(w, -wide[i] / 2, size * 0.35); } else { c.strokeStyle = PAPER; c.lineWidth = edge; c.strokeText(w, -wide[i] / 2, size * 0.35); } c.restore(); });
+  c.restore();
+}
+function pill(text, x, y, size, k, [bg, fg], align = 'left', weight = 700) { if (k <= 0) return; c.save(); c.font = `${weight} ${size}px Baloo`; const w = c.measureText(text).width + size * 1.5, h = size * 1.75, X = align === 'left' ? x : align === 'right' ? x - w : x - w / 2; c.translate(X + w / 2, y); c.scale(k, k); c.fillStyle = bg; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, h / 2); c.fill(); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 0, size * 0.08); c.restore(); }
+function iris(x, y, u, scene) { // a click opens the next place, with the white edge of a sticker
+  if (u <= 0) return; if (u >= 1) return scene(); const r = 2300 * (u * u * (1.7 - 0.7 * u)); c.save(); c.beginPath(); c.arc(x, y, r + 34, 0, TAU); c.fillStyle = PAPER; c.fill(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); scene(); c.restore();
+}
+const flat = (colour) => { c.fillStyle = colour; c.fillRect(0, 0, W, H); };
+
+// ---- the scenes
+function lonely(b) {
+  flat(PAPER); words('This is your cursor.', 960, 800, 128, b, 1.1, { gap: 0.45, gone: 3.7 }); words('It looks lonely.', 960, 800, 128, b, 4.3, { gap: 0.45, gone: 7.4 });
+}
+function chase(b, frame) {
+  flat(PETS.shiba.ui.ground); const T = [['Give', 9, 545, 480], ['it a', 10, 1360, 480], ['pet.', 11, 960, 870]]; for (const [w, at, x, y] of T) words(w, x, y, 400, b, at, { gap: 0.25, fill: w === 'pet.' ? PETS.shiba.ui.red : INK });
+}
+function world(w, b, frame) {
+  const { ui, name, story } = PETS[w.key], l = b - w.b, img = pics[w.key], k = max(W / img.width, H / img.height) * (1.2 - 0.022 * l), iw = img.width * k, ih = img.height * k, pan = (w.right ? -1 : 1) * (l - 2) * 0.017;
+  c.drawImage(img, (W - iw) / 2 + pan * W, (H - ih) / 2, iw, ih); show(w.run, frame);
+  const x = w.right ? 110 : W - 110, align = w.right ? 'left' : 'right'; words(name, x, 905, 210, b, w.b + 0.45, { align, fill: ui.ink, edge: 34 }); pill(story, x, 985, 38, pop(b, w.b + 1, 0.6), [ui.ink, PAPER], align);
+}
+const GESTURES = [['Click', 'fennec', 'click', 0.62], ['Right-click', 'octopus', 'right', 0.9], ['Hold', 'koi', 'hold', 1], ['Double-click', 'sheep', 'double', 1], ['Scroll', 'penguin', 'scroll', 1], ['Shake', 'swallow', 'soft', 1], ['Shake hard', 'shiba', 'hard', 0.8], ['Do nothing', 'gibbon', 'sleep', 1]];
+function mouse(x, y, l, how) {
+  const down = how === 'click' || how === 'right' ? 1 - abs(l - 0.35) / 0.25 : how === 'double' ? max(1 - abs(l - 0.25) / 0.14, 1 - abs(l - 0.6) / 0.14) : how === 'hold' ? clamp((l - 0.2) * 8) * clamp((1.7 - l) * 8) : 0, on = down > 0, left = how !== 'right'; c.save(); c.translate(x + (how === 'soft' ? 26 * sin(l * 14) : how === 'hard' ? 60 * sin(l * 18) : 0), y); c.rotate(how === 'soft' ? 0.12 * sin(l * 14) : how === 'hard' ? 0.25 * sin(l * 18) : 0);
+  const body = new Path2D(); body.roundRect(-85, -125, 170, 250, 85); c.fillStyle = PAPER; c.fill(body); if (on) { c.save(); c.clip(body); c.fillStyle = '#e0522f'; c.fillRect(left ? -85 : 0, -125, 85, 110); c.restore(); } c.strokeStyle = INK; c.lineWidth = 12; c.stroke(body); c.beginPath(); c.moveTo(-85, -15); c.lineTo(85, -15); c.moveTo(0, -125); c.lineTo(0, -15); c.stroke();
+  c.fillStyle = how === 'scroll' ? '#e0522f' : PAPER; c.beginPath(); c.roundRect(-15, -96, 30, 56, 15); c.fill(); c.lineWidth = 9; c.stroke(); if (how === 'scroll') { c.save(); c.clip(); c.strokeStyle = PAPER; c.lineWidth = 6; for (let i = -3; i < 5; i++) { const Y = -96 + ((i * 18 + l * 70) % 90); c.beginPath(); c.moveTo(-15, Y); c.lineTo(15, Y); c.stroke(); } c.restore(); }
+  if (how === 'hold') { c.strokeStyle = '#e0522f'; c.lineWidth = 14; c.beginPath(); c.arc(0, 0, 165, -PI / 2, -PI / 2 + TAU * clamp((l - 0.2) / 1.4)); c.stroke(); } c.restore();
+}
+function gesture(i, b) {
+  const [label, key, on, share] = GESTURES[i], { ui, name } = PETS[key], Pet = window[name], l = b - 48 - 2 * i, clip = Pet.on[on] || on, C = Pet.clips[clip], u = C.loop ? (l * BEAT / C.dur + 0.2) % 1 : clamp((l - 0.2) * BEAT / max(C.dur * share, 0.55) * share, 0, 1);
+  flat(ui.ground); c.fillStyle = '#fffdf866'; c.beginPath(); c.arc(1430, 550, 425 * pop(b, 48 + 2 * i - 0.1, 0.8), 0, TAU); c.fill();
+  const p = C.pose(u), k = Pet.scale * 5.6 * (0.8 + 0.2 * pop(b, 48 + 2 * i, 0.6)); pet(Pet, { ...p, yaw: p.yaw - 0.55 }, 1430, 550 + (Pet.at.view - 0.5) * 240 * k * 0.72, k);
+  mouse(225, 330, l, on); words(label, 130, 680, label.length > 10 ? 138 : 170, b, 48 + 2 * i + 0.05, { gap: 0.15, align: 'left', fill: ui.ink }); pill(C.label, 130, 790, 52, pop(b, 48 + 2 * i + 0.4, 0.5), [ui.red, PAPER]);
+}
+function gestures(b) {
+  const i = clamp(Math.floor((b - 48) / 2), 0, 7), l = b - 48 - 2 * i, u = out(l / 0.55); if (i && u < 1) { c.save(); if (i % 2) c.translate(-W * u, 0); else c.translate(0, -H * u); gesture(i - 1, b); c.restore(); c.save(); if (i % 2) c.translate(W * (1 - u), 0); else c.translate(0, H * (1 - u)); c.beginPath(); c.rect(0, 0, W, H); c.clip(); gesture(i, b); c.restore(); } else gesture(i, b);
+}
+function finale(b, frame) {
+  flat(PETS.shiba.ui.ground); for (const r of crowd) show(r, frame);
+  [...'PetCursor'].reduce((x, ch, i) => { c.font = '270px Bagel'; const w = c.measureText(ch).width, u = (b - 65.5 - i * 0.16) / 0.8; if (u > 0) { const hop = b > 72 ? -46 * max(0, sin((b - 72 - i * 0.07) * PI)) * clamp(1 - (b - 72) / 3) : 0; c.save(); c.translate(x + w / 2, 330 + hop + (1 - out(u)) * 160); c.scale(back(u), back(u)); c.fillStyle = i < 3 ? PETS.shiba.ui.red : INK; c.textAlign = 'center'; c.fillText(ch, 0, 95); c.restore(); } return x + w + (i === 2 ? 62 : 0); }, 960 - (() => { c.font = '270px Bagel'; return [...'PetCursor'].reduce((a, ch) => a + c.measureText(ch).width, 62) / 2; })());
+  words('Eight pets. Nothing to install.', 960, 545, 64, b, 68, { gap: 0.18, font: 'Baloo', weight: 700 }); pill('pet-cursor.duckviet.workers.dev', 960, 655, 56, pop(b, 70, 0.8) * (1 - 0.07 * pressed(b)), [INK, PAPER], 'center');
+}
+function draw(frame) {
+  const b = frame / FPS / BEAT, [x, y] = pointer(b), cut = 48;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+  const at = WORLDS.findLastIndex((w) => b >= w.b);
+  if (b < 9.2) lonely(b);
+  if (b >= 7.9 && b < 17.3) iris(-100, 760, (b - 7.9) / 1.2, () => chase(b, frame)); if (b >= 7 && b < 17.3) show(hero, frame);
+  if (at >= 0 && b < cut) { if (at) world(WORLDS[at - 1], b, frame); iris(...pointer(WORLDS[at].b - 0.2), (b - WORLDS[at].b + 0.05) / 1.15, () => world(WORLDS[at], b, frame)); }
+  if (b >= cut && b < 65.3) { if (b < 49.2) world(WORLDS[7], b, frame); iris(420, 510, b < 49.2 ? (b - 47.95) / 1.15 : 1, () => gestures(b)); }
+  if (b >= 63.95) iris(1430, 550, (b - 63.95) / 1.2, () => finale(b, frame));
+  if (b < 48.3 || b > 64.6) { const sad = both((b - 4) / 1.2) * (1 - both((b - 6.9) / 0.4)), [vx] = pointer(b - 0.08), big = b < 8 ? 1.9 - 0.7 * both((b - 7.2) / 0.8) : 1.2; rings(b); arrow(x, y, big * (1 - 0.2 * pressed(b)), clamp((x - vx) / 500, -0.35, 0.35) + 0.75 * sad); }
+  if (b < 0.3) { c.globalAlpha = 1 - b / 0.3; flat(PAPER); c.globalAlpha = 1; }
+}
+window.ready = Promise.all([...KEYS.map((k) => { const i = new Image(); i.src = `../home/${k}.webp`; pics[k] = i; return i.decode(); }), document.fonts.load('80px Bagel'), document.fonts.load('700 80px Baloo')]).then(() => { if (!location.hash) requestAnimationFrame(function tick(now) { draw(Math.floor(now / 1000 * FPS) % FRAMES); requestAnimationFrame(tick); }); return FRAMES; });
+</script></html>

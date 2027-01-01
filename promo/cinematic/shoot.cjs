@@ -1,0 +1,35 @@
+// The camera of the cinematic film: it plays the real game on a clock of its own and keeps every frame of the canvas.
+// node promo/cinematic/shoot.cjs <folder> [shot ...] [--stills 1,2.5]: the shots of shots.cjs as <folder>/<shot>/00000.jpg, or only the seconds named. Wants playwright-core (PLAYWRIGHT=its folder), Chrome and, for a bearable speed, a graphics card.
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core'), fs = require('fs'), path = require('path'), http = require('http'), SHOTS = require('./shots.cjs');
+const args = process.argv.slice(2), at = args.indexOf('--stills'), stills = at < 0 ? null : args.splice(at, 2)[1].split(',').map(Number), [out, ...only] = args, ROOT = path.join(__dirname, '../..'), FPS = 24, HANDS = +process.env.HANDS || 3;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const server = http.createServer((q, s) => { const f = path.join(ROOT, path.normalize(new URL(q.url, 'http://x').pathname)); fs.readFile(f, (e, d) => { s.writeHead(e ? 404 : 200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); s.end(d); }); });
+const inject = () => { // before the game: a clock that can be taken over, chance that repeats, and a hold on the gibbon's song
+  const raf = requestAnimationFrame.bind(window), now = performance.now.bind(performance); let manual = false, t = 0, queue = [], seed = 7;
+  window.requestAnimationFrame = (f) => (manual ? queue.push(f) : raf((x) => (manual ? queue.push(f) : f(x)))); performance.now = () => (manual ? t : now()); Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  window.takeOver = () => { t = now(); manual = true; }; window.held = () => queue.length; window.tickClock = (ms) => { t += ms; const list = queue; queue = []; for (const f of list) f(t); };
+  let owed = 0; window.painting = () => owed; const W = window.Worker; window.Worker = class extends W { constructor(...a) { super(...a); this.addEventListener('message', () => { owed--; }); } postMessage(...a) { owed++; super.postMessage(...a); } }; // the sea's animals are painted by a worker, in real time
+  let Kept; Object.defineProperty(window, 'Song', { get: () => Kept, set: (C) => { Kept = class extends C { constructor(...a) { super(...a); window.song = this; } }; } });
+};
+const roll = async ({ shot, frames, fps }) => { // in the page: play it through and send back the frames asked for
+  const { pet: key, path, acts = [], speed = 1, warm = 0, arrow = true, each, cam: eye, zoom = [1, 1], dur } = shot, fn = (s) => s && (0, eval)(`(${s})`), way = fn(path), every = fn(each), look = fn(eye), base = scene.pan.bind(scene), stage = document.getElementById('stage'), cv = document.createElement('canvas'), c = cv.getContext('2d'), quest = window.song || scene.quest, k = stage.width / innerWidth, todo = [...acts]; cv.width = 1920; cv.height = 804;
+  scene.watch = () => {}; if (look) scene.pan = (...a) => { const p = look(sec, pet, quest, innerWidth, innerHeight); if (!p) return base(...a); scene.cam.x = p[0] - innerWidth / 2; if (p[1] !== null) scene.cam.y = p[1] - innerHeight / 2; scene.load?.(); return false; }; const SUB = 2, dt = 1 / fps / SUB, total = Math.max(...frames) + 1; let sec = -warm;
+  const go = () => { sec += dt; const p = way && way(sec, innerWidth, innerHeight, pet, quest); if (p) { document.getElementById('ball').hidden = false; if (Math.hypot(p[0] - pet.px, p[1] - pet.py) > 0.4) pet.still = 0; pet.px = p[0]; pet.py = p[1]; } while (todo.length && sec >= todo[0][0]) pet.play(todo.shift()[1]); every?.(sec, quest, pet, scene); tickClock(dt * 1000 * speed); };
+  const rest = () => new Promise((f) => { const c = new MessageChannel(); c.port1.onmessage = f; c.port2.postMessage(0); }); while (sec < -1e-6) { go(); await rest(); }
+  for (let i = 0; i < total; i++) { for (let s = 0; s < SUB; s++) go(); if (!frames.includes(i)) { await rest(); continue; }
+    c.imageSmoothingQuality = 'high'; const m = zoom[0] + (zoom[1] - zoom[0]) * i / fps / dur, ax = (zoom[2] ?? 0.5) * 1920, ay = (zoom[3] ?? 0.5) * 804; c.setTransform(m, 0, 0, m, ax * (1 - m), ay * (1 - m)); c.drawImage(stage, 0, 0, 1920, 804); if (arrow) { const z = 1920 / innerWidth * 0.36; c.save(); c.translate(pet.px * 1920 / innerWidth, pet.py * 1920 / innerWidth); c.scale(z, z); const P = new Path2D('M0 0V64L15 50 25 73 37 68 27 45H47Z'); c.lineJoin = 'round'; c.shadowColor = '#0008'; c.shadowBlur = 10; c.strokeStyle = '#1b1510'; c.lineWidth = 9; c.stroke(P); c.shadowColor = '#0000'; c.fillStyle = '#fffdf8'; c.fill(P); c.restore(); }
+    await keep(i, cv.toDataURL('image/jpeg', 0.95)); }
+};
+server.listen(0, '127.0.0.1', async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', env: { ...process.env, GALLIUM_DRIVER: 'd3d12', MESA_D3D12_DEFAULT_ADAPTER_NAME: 'NVIDIA' }, args: ['--no-sandbox', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'] }), list = Object.keys(SHOTS).filter((k) => !only.length || only.includes(k));
+  await Promise.all(Array.from({ length: Math.min(HANDS, list.length) }, async () => { while (list.length) {
+    const id = list.shift(), s = SHOTS[id], w = s.w || 1280, h = Math.round(w * 804 / 1920), dir = path.join(out, id), t0 = Date.now(), text = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, typeof v === 'function' ? String(v) : v])); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log(id, 'ERR', e.message)); await p.addInitScript(inject);
+    if (s.save) await p.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: `cursor-${s.pet[0].toUpperCase()}${s.pet.slice(1)}`, v: JSON.stringify(s.save) });
+    await p.exposeFunction('keep', (i, url) => fs.writeFileSync(path.join(dir, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(url.slice(23), 'base64')));
+    try { await p.goto(`http://127.0.0.1:${server.address().port}/pixi/index.html?pet=${s.pet}`); await p.waitForFunction(() => document.getElementById('cover').classList.contains('gone'), null, { timeout: 60000 }); await p.waitForTimeout(300); await p.waitForFunction(() => painting() <= 0, null, { timeout: 90000, polling: 200 });
+      await p.evaluate(() => takeOver()); await p.waitForFunction(() => held(), null, { polling: 50 }); if (s.setup) await p.evaluate(`{ const quest = window.song || scene.quest; (${s.setup})(quest, pet, scene, scene.cam); }`);
+      await p.evaluate(roll, { shot: text, frames: (stills || Array.from({ length: Math.round(s.dur * FPS) }, (_, i) => i / FPS)).map((x) => Math.round(x * FPS)), fps: FPS }); console.log(id, ((Date.now() - t0) / 1000).toFixed(1) + 's'); } catch (e) { console.log(id, e.message.slice(0, 300)); }
+    await ctx.close(); } }));
+  await b.close(); server.close();
+});

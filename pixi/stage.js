@@ -63,6 +63,11 @@ const Stage = (() => {
       if (to) { say('guide-text', to.text); e.style.transform = `translate(${to.x}px, ${to.y}px) translate(-50%, -50%)`; e.lastElementChild.hidden = to.angle === null; e.lastElementChild.style.rotate = `${to.angle}rad`; }
       if (q.count !== this.saved) { this.saved = q.count; try { if (q.count < q.total) localStorage.setItem(SAVED, JSON.stringify(q.save ? q.save() : q.names)); else localStorage.removeItem(SAVED); } catch {} }
     }
+    // ---- sound, for a scene that has some
+    sound() { if (this.audio || this.hush) return; try { this.audio = new AudioContext(); } catch { this.hush = true; } }
+    soundButton() {
+      const b = document.createElement('button'); b.id = 'sound'; b.type = 'button'; const say = () => { b.textContent = this.hush ? '♪ off' : '♪'; b.setAttribute('aria-label', this.hush ? 'Turn sound on' : 'Turn sound off'); }; try { this.hush = localStorage.getItem('cursor-quiet') === '1'; } catch {} b.onclick = () => { this.hush = !this.hush; try { localStorage.setItem('cursor-quiet', this.hush ? '1' : '0'); } catch {} this.sound(); say(); }; say(); document.querySelector('header nav').before(b); addEventListener('pointerdown', () => this.sound()); // browsers allow sound only after a first press
+    }
     // ---- the end of every frame
     show() {
       if (!pass) app.render(); else { const u = own.shared.uniforms; u.uView.set([cam.x, cam.y, this.w, this.h]); own.shared.update(); app.renderer.render({ container: app.stage, target: page, clear: true }); app.renderer.render({ container: pass }); }

@@ -4,11 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheep cursor</title>
-<meta name="description" content="A little Shiba, koi, sheep, swallow, octopus, penguin or fennec that chases your mouse pointer, and every one of its animations frame by frame.">
+<meta name="description" content="A little Shiba, koi, sheep, swallow, octopus, penguin, fennec or gibbon that chases your mouse pointer, and every one of its animations frame by frame.">
 <link rel="icon" id="icon" href="../shiba.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="../style.css">
 <script src="../pets.js"></script>
 <style>
@@ -17,7 +14,7 @@
 #pet, #over { visibility: hidden; } /* drawn into the scene, between the grass */
 #fps { margin-left: auto; padding: 7px 14px; border-radius: 22px; background: #14240dc7; font-size: 15px; font-variant-numeric: tabular-nums; }
 html:not(.play) #fps { display: none; }
-@media (max-width: 640px) { #fps { display: none; } }
+@media (max-width: 1100px) { #fps { display: none; } } /* room for eight animals */
 html.play header, html.play #moves { position: relative; z-index: 13; }
 html.play #ball { z-index: 14; }
 html:not(.sheep).play h1 { padding: 4px 18px 4px 8px; border-radius: 28px; background: #fffdf8d9; }
@@ -34,20 +31,48 @@ html.octopus.play #moves :focus-visible { outline-color: #d6efe9; }
 html:not(.play) #sound { display: none; }
 #sound { min-width: 44px; padding: 7px 14px; border: 0; border-radius: 16px; background: #fffdf8; color: #1d2c4c; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 #guide { position: fixed; z-index: 12; left: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 5px 14px; border-radius: 20px; background: var(--guide); color: var(--guide-text); font-size: 17px; font-weight: 700; white-space: nowrap; pointer-events: none; }
-#cover { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--cover); transition: opacity .3s, visibility .3s; }
+/* while loading: the animal runs over the picture of its own world. All that moves is a transform, so it goes on while the page is busy */
+#cover { position: fixed; inset: 0; z-index: 50; overflow: hidden; display: grid; place-content: center; justify-items: center; background: var(--cover); color: #fffdf8; text-align: center; transition: opacity .45s, visibility .45s; }
+#far { position: absolute; inset: 0 -12% 0 0; background: center / cover; animation: drift 14s ease-out both; }
+#far::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 25%, var(--ink) 85%); opacity: .82; }
+#cover > :not(#far) { position: relative; }
+#runner { width: 360px; max-width: 100vw; height: 360px; max-height: 55vh; overflow: hidden; }
+#runner canvas { display: block; height: 360px; animation: run var(--dur) steps(16) infinite; }
+#cover strong { font-size: clamp(34px, 5vw, 52px); font-weight: 800; line-height: 1.1; }
+#cover strong, #cover p { text-shadow: 0 1px 3px var(--ink), 0 0 14px var(--ink); }
+#cover p { max-width: min(34ch, 86vw); margin: 6px 0 22px; font-size: 19px; text-wrap: balance; }
+#bar { width: min(280px, 70vw); height: 12px; border: 3px solid #fffdf8; border-radius: 9px; overflow: hidden; background: var(--ink); }
+#bar i { display: block; height: 100%; background: #fffdf8; transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform .3s; }
+@keyframes drift { to { transform: translateX(-10%); } }
+@keyframes run { to { transform: translateX(-100%); } }
 html.octopus.play #moves { background: #0a1a30d0 !important; }
-#cover img { width: 96px; height: 96px; animation: bob .5s ease-in-out infinite alternate; } /* only a transform, so it goes on while the page is busy */
+/* the moves show themselves first, then leave only a small grip, inside the place of the open bar so that it does not flicker under the pointer */
+html.play #moves { clip-path: inset(0 0 0 0 round 24px); transition: translate .35s cubic-bezier(.16, 1, .3, 1), clip-path .35s cubic-bezier(.16, 1, .3, 1); }
+#moves::before { content: ""; position: absolute; left: calc(50% - 28px); top: 10px; width: 56px; height: 4px; border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity .2s; }
+html.sheep #moves::before, html.octopus #moves::before { background: #dcefd6; }
+#moves button { transition: opacity .2s; }
+html.play #moves.tucked:not(:hover, :has(:focus-visible)) { translate: 0 calc(100% - 24px); clip-path: inset(0 calc(50% - 80px) calc(100% - 24px) round 12px); }
+#moves.tucked:not(:hover, :has(:focus-visible))::before { opacity: .7; }
+#moves.tucked:not(:hover, :has(:focus-visible)) button { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { html.play #moves, #moves::before, #moves button { transition: none; } }
 #cover.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-@keyframes bob { from { transform: translateY(10px); } to { transform: translateY(-14px); } }
-@media (prefers-reduced-motion: reduce) { #cover img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #far, #runner canvas { animation: none; } #bar i { transition: none; } }
 h1 a { display: flex; border-radius: 50%; }
 </style>
 </head>
 <body>
-<div id="cover" role="status" aria-label="Loading"><img alt=""></div>
+<div id="cover" role="status" aria-label="Loading"><div id="far"></div><div id="runner"></div><strong></strong><p></p><div id="bar"><i></i></div></div>
 <script>
 { // hides the making of a scene, and carries over from one animal to the next
-  const cover = document.getElementById('cover'), show = (pet) => { cover.className = ''; cover.style.background = PETS[pet].ui.cover; cover.firstChild.src = `../${pet}.svg`; }, away = () => cover.classList.add('gone'); show(petName);
+  const cover = document.getElementById('cover'), [far, runner, name, story, bar] = cover.children, show = (pet) => {
+    cover.className = ''; for (const c of ['cover', 'ink']) cover.style.setProperty(`--${c}`, PETS[pet].ui[c]); far.style.backgroundImage = `url(../home/${pet}.webp)`; name.textContent = PETS[pet].name; story.textContent = PETS[pet].story; bar.style.setProperty('--done', 0); run(pet);
+  }, run = (pet) => { // one stride side by side on a strip, drawn as soon as the animal's own file is there
+    const Pet = window[PETS[pet].name], N = 16, SIZE = 360, r = Math.min(devicePixelRatio || 1, 2); runner.replaceChildren(); if (!Pet) return;
+    const cv = document.createElement('canvas'), c = cv.getContext('2d'), { pose, dur } = Pet.clips.walk, k = Pet.scale * 2.2; cv.width = N * SIZE * r; cv.height = SIZE * r; cv.style.width = `${N * SIZE}px`; cv.style.setProperty('--dur', `${dur}s`);
+    for (let i = 0; i < N; i++) { const p = pose(i / N); c.save(); c.scale(r, r); c.beginPath(); c.rect(i * SIZE, 0, SIZE, SIZE); c.clip(); c.translate((i + 0.5) * SIZE, SIZE * Pet.at.cursor); c.scale(k, k); Pet.draw(c, { ...p, yaw: p.yaw + 1.1 }); c.restore(); }
+    runner.append(cv);
+  }, away = () => cover.classList.add('gone'); show(petName);
+  window.progress = (share) => { bar.style.setProperty('--done', share); if (!runner.firstChild) run(petName); }; // for the script that loads the rest
   if (location.hash === '#sheet') away(); addEventListener('hashchange', () => location.hash === '#sheet' && away()); addEventListener('error', away); addEventListener('unhandledrejection', away); addEventListener('pageshow', (e) => e.persisted && away());
   document.addEventListener('click', (e) => { const a = e.target.closest('#pets a'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.hasAttribute('aria-current') || location.hash === '#sheet') return; e.preventDefault(); show(new URL(a.href).searchParams.get('pet')); setTimeout(() => { location.href = a.href; }, 320); });
 }
@@ -98,7 +123,8 @@ h1 a { display: flex; border-radius: 50%; }
 <script>
 { // in this order; of the scenes only the one that is needed
   const files = ['../sticker.js', ...Object.entries(PETS).map(([k, { draws = `${k}.js` }]) => `../${draws}`), '../follow.js', '../trees.js', '../scene.js', 'pixi.min.js', 'stage.js', 'looks.js', ...PETS[petName].files.map((f) => `${f}.js`)];
-  for (const src of files) document.body.append(Object.assign(document.createElement('script'), { src, async: false }));
+  let done = 0;
+  for (const src of files) document.body.append(Object.assign(document.createElement('script'), { src, async: false, onload() { progress(++done / (files.length + 1)); } })); // the last step is the making of the scene
 }
 </script>
 </body>

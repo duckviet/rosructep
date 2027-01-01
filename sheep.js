@@ -8,12 +8,12 @@
   const Dog = g.Shiba || require('./shiba.js'), { solve, gait } = Dog;
   // wool runs from shade to light. ring: the pale part of the eye, needed on a dark face
   const COATS = {
-    black: { wool: ['#0c0c0c', '#171716', '#232220', '#312f2b', '#45413a'], curl: '#5d584e', skin: '#1c1b1a', rim: '#4a463f', hoof: '#0a0a0a', line: '#b7a98d', ring: '#e2b95c', ear: '#5b3f3a', blush: '#6d3f39' },
-    cream: { wool: ['#a48d68', '#c4ae88', '#dccaa6', '#eee0c3', '#faf2dd'], curl: '#b39b74', skin: '#ecd9bc', rim: '#a88c66', hoof: '#4b3b2b', line: '#54412d', ring: null, ear: '#d9a58c', blush: '#e0a58e' },
+    black: { wool: ['#211e26', '#2f2b35', '#403b46', '#544e59', '#6b646f'], curl: '#8b8390', skin: '#1d1a20', muzzle: '#302b33', rim: '#5a5360', hoof: '#6e5a49', line: '#cdbb9d', ring: '#f2c14e', ear: '#8a5650', blush: '#a2554f', band: '#c93f2e', bell: '#f0b73a' },
+    cream: { wool: ['#a48d68', '#c4ae88', '#dccaa6', '#eee0c3', '#faf2dd'], curl: '#b39b74', skin: '#ecd9bc', muzzle: '#f6e8d0', rim: '#a88c66', hoof: '#4b3b2b', line: '#54412d', ring: null, ear: '#d9a58c', blush: '#e0a58e' },
   };
   const SUN = nrm([0.62, 0.66, 0.42]);
   const dirs = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (i + 0.5) / n * 2, r = sqrt(1 - y * y), a = i * 2.39996; return [cos(a) * r, y, sin(a) * r]; });
-  const PUFFS = dirs(46), CURLS = dirs(120);
+  const PUFFS = dirs(38), CURLS = dirs(26);
   const disc = (P, [x, y], r) => { P.moveTo(x + r, y); P.arc(x, y, r, 0, TAU); };
 
   function draw(ctx, p, look = {}) {
@@ -22,16 +22,18 @@
     const line = (P, c, w) => { if (P) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(P); } };
     const crease = (P) => { ctx.globalCompositeOperation = 'source-atop'; line(P, K.rim, 2); ctx.globalCompositeOperation = 'source-over'; };
     const part = (P, c) => { fill(P, c); edge.push(P); };
-    const tone = (n) => K.wool[clamp(Math.floor((dot(n, SUN) * 0.5 + 0.5) * 5.2), 0, 4)];
+    const tone = (n) => clamp(Math.floor((dot(n, SUN) * 0.5 + 0.5) * 5.2), 0, 4);
     // wool on an ellipsoid: puffs over its surface, the far ones first, then little curls
     function wool(e, puffs, r, curls) {
       const at = (d, s) => add(e.c, turn(e.A, d), s), n = (d) => nrm(turn(e.A.map((v) => mul(v, 1 / dot(v, v))), d));
       const list = puffs.map((d) => ({ q: at(d, 0.87), n: n(d) })).map((o) => ({ ...o, z: depth(o.q) })).sort((a, b) => a.z - b.z);
-      const base = rimOf(e); fill(base, K.wool[2]); edge.push(base);
-      for (const o of list) { const P = new Path2D(); disc(P, flat(o.q), r); fill(P, tone(o.n)); edge.push(P); }
+      const base = rimOf(e); fill(base, K.wool[1]); edge.push(base);
+      for (const o of list) { // each lock: its shaded underside, then the lit top
+        const P = new Path2D(), L = new Path2D(), [x, y] = flat(o.q), i = tone(o.n); disc(P, [x, y], r); disc(L, [x + r * 0.1, y - r * 0.13], r * 0.87); fill(P, K.wool[max(0, i - 1)]); fill(L, K.wool[i]); edge.push(P);
+      }
       const P = new Path2D();
-      curls.forEach((d, i) => { if (dot(d, e.eye) < 0.12) return; const [x, y] = flat(at(d, 1)), a = i * 1.7; P.moveTo(x + 2.5 * cos(a), y + 2.2 * sin(a)); P.arc(x, y, 2.4, a, a + 3.6); });
-      ctx.globalAlpha = 0.6; line(P, K.curl, 1.1); ctx.globalAlpha = 1;
+      curls.forEach((d, i) => { if (dot(d, e.eye) < 0.12) return; const [x, y] = flat(at(d, 1)), a = i * 1.7; P.moveTo(x + 2.4 * cos(a), y + 2.4 * sin(a)); P.arc(x, y, 2.4, a, a + 3.4); });
+      ctx.globalAlpha = 0.7; line(P, K.curl, 1.2); ctx.globalAlpha = 1;
     }
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
 
@@ -42,29 +44,33 @@
     jobs.push([mid, () => {
       const t = ball(add(add(k.hip, ax, -15), T[1], 1), T, [5, 7, 5]);
       const back = depth(t.c) < mid; if (back) wool(t, PUFFS.slice(18, 28), 3.6, []);
-      wool(body, PUFFS, 6.6, CURLS);
-      if (!back) wool(t, PUFFS.slice(18, 28), 3.6, CURLS.slice(50, 62));
+      wool(body, PUFFS, 7.4, CURLS);
+      if (!back) wool(t, PUFFS.slice(18, 28), 3.6, []);
     }]);
     jobs.push([nz > mid ? mid + 0.5 : mid - 0.5, () => {
       const P = skin([[k.chest, 13], [neck, 10.5], [k.head, 8]]); part(P, K.wool[2]);
-      wool(ball(mixV(k.chest, k.head, 0.14), T, [15, 15, 13]), PUFFS, 5.6, CURLS); wool(ball(neck, T, [11, 11.5, 10]), PUFFS, 4.8, CURLS.slice(20, 100));
+      wool(ball(mixV(k.chest, k.head, 0.14), T, [15, 15, 13]), PUFFS, 6.2, CURLS.slice(0, 18)); wool(ball(neck, T, [11, 11.5, 10]), PUFFS, 5.2, []);
+      if (K.bell) { // a red band with a bell
+        const f = nrm(sub(k.head, k.chest)), side = lat, front = nrm(cross(side, f)), c = mixV(k.chest, k.head, 0.5), B = ball(c, [side, front, f], [13.5, 14, 3.4]), R = rimOf(B); part(R, K.band);
+        const q = add(add(c, front, 14.5), [0, -4, 0]); if (depth(sub(q, c)) > 0) { const [x, y] = flat(q), D = new Path2D(), H = new Path2D(); disc(D, [x, y], 4.8); disc(H, [x - 1.5, y - 1.6], 1.3); line(D, '#8a5a12', 1.6); fill(D, K.bell); edge.push(D); fill(H, '#fff3c4'); line(poly([[x - 3, y + 1.4], [x + 3, y + 1.4]], false), '#8a5a12', 1.2); }
+      }
     }]);
     // legs: wool hides their tops, unless they are held out in front
     for (const n in k.legs) {
       const L = k.legs[n], out = depth(L.paw) > mid + 15;
       jobs.push([out ? mid + 1 : mid - 1 + depth(L.paw) / 100, () => {
-        const P = skin([[L.top, 6.5], [L.knee, 4.5], [L.paw, 3.7]]); crease(P); part(P, K.skin);
-        part(skin([[add(L.paw, sub(L.toe, L.paw), 0.1), 3.9], [L.toe, 4.2]]), K.hoof);
+        const P = skin([[L.top, 5.6], [L.knee, 3.9], [L.paw, 3.3]]); crease(P); part(P, K.skin);
+        part(skin([[add(L.paw, sub(L.toe, L.paw), 0.1), 3.7], [L.toe, 4]]), K.hoof);
       }]);
     }
     // head
     const H = k.H, hd = (x, y, z) => add(k.head, turn(H, [x, y, z]));
     const skull = ball(k.head, H, [12.4, 12.6, 13]), snout = ball(hd(0, -6, 10.5), H, [8.4, 7.6, 9.6]), facing = depth(H[2]) > -0.25;
     const nose = () => {
-      const P = rimOf(snout); line(P, K.rim, 1.4); part(P, K.skin);
+      const P = rimOf(snout); part(P, K.muzzle);
       if (p.mouth > 0.08) { fill(paint(snout, spot([0, -0.45, 0.9], 0.36, 0.4 * p.mouth)), '#3a1714'); fill(paint(snout, spot([0, -0.45 - 0.2 * p.mouth, 0.9], 0.24, 0.2 * p.mouth)), '#e08579'); }
-      else { line(paint(snout, [[0, 0.12, 1], [0, -0.22, 0.98]], false), K.line, 1.3); for (const s of [1, -1]) line(paint(snout, arc([0.2 * s, -0.24, 0.95], 0.2, -0.1), false), K.line, 1.3); }
-      for (const s of [1, -1]) line(paint(snout, [[0.36 * s, 0.36, 0.86], [0.14 * s, 0.16, 0.97]], false), K.line, 1.7);
+      else { for (const s of [1, -1]) line(paint(snout, arc([0.2 * s, -0.26, 0.95], 0.2, -0.14), false), K.line, 1.2); }
+      fill(paint(snout, [[-0.3, 0.42, 0.86], [0, 0.5, 0.86], [0.3, 0.42, 0.86], [0.12, 0.12, 0.98], [0, 0.02, 1], [-0.12, 0.12, 0.98]]), K.blush);
     };
     jobs.push([depth(k.head) + (facing ? 6 : -4), () => {
       if (!facing) nose();
@@ -74,14 +80,14 @@
       const eyes = (when) => { for (const s of [1, -1]) {
         const e = [0.7 * s, 0.08, 0.7], near = depth(turn(skull.A, nrm(e))) > depth(sub(snout.c, k.head)) + 5; if (near !== when) continue;
         if (p.eye > 0.3 && p.happy < 0.5) {
-          if (K.ring) fill(paint(skull, spot(e, 0.235, 0.25 * p.eye)), K.ring);
-          fill(paint(skull, spot(e, K.ring ? 0.165 : 0.19, (K.ring ? 0.18 : 0.22) * p.eye)), '#15110d');
-          const shine = nrm(add(e, [0.05, 0.09 * p.eye, 0])); if (dot(shine, skull.eye) > 0.1) fill(paint(skull, spot(shine, 0.06, 0.06 * p.eye)), '#fffdf8');
+          if (K.ring) fill(paint(skull, spot(e, 0.3, 0.32 * p.eye)), K.ring);
+          fill(paint(skull, spot(e, K.ring ? 0.215 : 0.21, (K.ring ? 0.24 : 0.24) * p.eye)), '#15110d');
+          const shine = nrm(add(e, [0.05, 0.09 * p.eye, 0])); if (dot(shine, skull.eye) > 0.1) fill(paint(skull, spot(shine, 0.085, 0.085 * p.eye)), '#fffdf8');
         } else line(paint(skull, arc(e, 0.19, p.happy >= 0.5 ? 0.17 : -0.12), false), K.line, 2);
         fill(paint(skull, spot([0.72 * s, -0.34, 0.6], 0.15, 0.1)), K.blush);
       } };
       eyes(false); if (facing) nose(); eyes(true);
-      wool(ball(hd(0, 9.5, -5), H, [8.6, 5, 8.6]), PUFFS.slice(0, 34), 4, CURLS.slice(0, 70)); // the mop on its head
+      wool(ball(hd(0, 9.5, -5), H, [9, 5.6, 8.8]), PUFFS.slice(0, 28), 4.8, []); // the mop on its head
     }]);
     jobs.sort((a, b) => a[0] - b[0]).forEach((j) => j[1]());
 

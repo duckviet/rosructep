@@ -133,7 +133,6 @@
     }
 
     // ---- the stave
-    sound() { if (this.audio || this.hush) return; try { this.audio = new AudioContext(); } catch { this.hush = true; } }
     pluck(i, x, y, loud = 1) { // wire i, at x: it trembles, a note rises, and if sound is allowed it is heard
       const k = floor(x / POLE), s = this.spans.get(`${k},${i}`) || { u: 0, amp: 0 }; s.amp = min(11, s.amp + 9 * loud); s.at = mod(x, POLE) / POLE; this.spans.set(`${k},${i}`, s); this.speck(NOTE[++this.notes % 2], x + rnd(8), y - 14, 31, 35, rnd(24) + 14, -62, 12, 1.5);
       const a = this.audio; if (!a || this.hush || a.state !== 'running') return; const t = a.currentTime, g = a.createGain(), f = MUSIC[i] * [1, 0.75, 0.6667, 1][mod(k, 4)]; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.055 * loud, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0004, t + 1.5); g.connect(a.destination); for (const [m, type] of [[1, 'triangle'], [2.003, 'sine']]) { const o = a.createOscillator(); o.type = type; o.frequency.value = f * m; o.connect(g); o.start(t); o.stop(t + 1.6); }
@@ -162,7 +161,7 @@
       this.glows = lamps.map((l) => { const o = put(pic(120, 120, (c) => { c.fillStyle = '#ffd98a55'; for (const R of [58, 42]) { c.beginPath(); c.arc(60, 60, R, 0, TAU); c.fill(); } oval(c, 60, 60, 21, 27, '#ffc65c'); oval(c, 60, 62, 12, 17, '#fff0b8'); }), 120 * l.k, 120 * l.k, { x: l.at[0], y: l.at[1], alpha: 0, zIndex: l.o.y + 0.1 }); return this.things.addChild(o); });
       this.breeze = Array.from({ length: 46 }, () => add(put(STREAK, 130, 5, { visible: false }))); this.fogs = q.fog.map((f, i) => add(put(MIST[i % 3], 420, 330))); add(put(SHELF, 96, 30, { x: BED.x, y: BED.y + 35 })); this.nest = add(put(NESTS[0], 88, 56, { x: BED.x, y: BED.y + 6 })); this.straws = q.straws.map(() => add(put(STRAW, 46, 12))); this.ink = add(new P.Graphics());
       const c = this.cloud = add(new P.Container()); for (const [x, y, k, n] of [[-46, 8, 0.8, 0], [44, 10, 0.85, 1], [-18, -16, 0.95, 2], [22, -14, 0.9, 0], [0, 12, 1.05, 1]]) c.addChild(put(PUFF[n], 150 * k, 130 * k, { x, y })); c.face = put(MOODS.cross, 90, 60, { y: 6 }); c.addChild(c.face); this.flame = add(put(FIRE, 60, 60, { visible: false }));
-      const b = document.createElement('button'); b.id = 'sound'; b.type = 'button'; const say = () => { b.textContent = this.hush ? '♪ off' : '♪'; b.setAttribute('aria-label', this.hush ? 'Turn sound on' : 'Turn sound off'); }; try { this.hush = localStorage.getItem('cursor-quiet') === '1'; } catch {} b.onclick = () => { this.hush = !this.hush; try { localStorage.setItem('cursor-quiet', this.hush ? '1' : '0'); } catch {} this.sound(); say(); }; say(); document.querySelector('header nav').before(b); addEventListener('pointerdown', () => this.sound()); // browsers allow sound only after a first press
+      this.soundButton();
     }
     draw(t, dt, pet) {
       const { w, h, quest: q } = this; if (!this.hero) { this.hero = new P.Sprite({ texture: P.Texture.from(document.getElementById('pet')), anchor: { x: 0.5, y: Pet.at.cursor } }); app.stage.addChildAt(this.hero, app.stage.getChildIndex(this.waves)); app.stage.addChildAt(this.cradle = put(NESTS[2], 88, 56, { visible: false }), app.stage.getChildIndex(this.waves)); pet.x = HOME.x + 60; pet.y = -90; }
