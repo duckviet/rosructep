@@ -31,22 +31,22 @@
   // every part: its shape, its colour in the coat, and where it is -> [centre, x axis, y axis, z axis], for skeleton k and pose p
   const box = (c, B, s = [1, 1, 1]) => [c, mul(B[0], s[0]), mul(B[1], s[1]), mul(B[2], s[2])];
   const between = (a, b, side) => { const y = sub(a, b), n = nrm(y), x = nrm(add(side, n, -dot(side, n))); return [mixV(a, b, 0.5), x, y, cross(x, n)]; };
-  const parts = (fine) => {
-    const list = [], put = (geo, tint, at) => list.push({ geo, tint, at }), head = (k, x, y, z) => add(k.head, turn(k.H, [x, y, z])), q = fine ? 2 : 1;
+  const parts = (detail) => { // 2: the black one, 1: the herd, 0: the herd far away
+    const fine = detail > 1, far = detail < 1, list = [], put = (geo, tint, at) => list.push({ geo, tint, at }), head = (k, x, y, z) => add(k.head, turn(k.H, [x, y, z])), q = detail;
     put(wool([18, 17, 27], fine ? 64 : 44, 6.8, q), 'wool', (k) => box(k.belly, k.trunk, [1, 1, (k.half + 15) / 27]));
     put(wool([5.5, 7, 5.5], 9, 3.8, q), 'wool', (k) => box(add(add(k.hip, k.trunk[2], -15), k.trunk[1], 1), k.trunk));
     put(wool([15, 15, 13], fine ? 34 : 22, 6, q), 'wool', (k) => box(mixV(k.chest, k.head, 0.16), k.trunk));
     put(wool([11, 11.5, 10.5], fine ? 26 : 16, 4.9, q), 'wool', (k) => box(mixV(k.chest, k.head, 0.55), k.trunk));
     put(wool([9.4, 6, 9.4], fine ? 26 : 16, 4.2, q), 'wool', (k) => box(head(k, 0, 9.5, -4.5), k.H));
-    put(egg(3), 'skin', (k) => box(k.head, k.H, [12.2, 12.4, 12.8])); put(egg(3), 'skin', (k) => box(head(k, 0, -5.6, 10), k.H, [8.2, 7.4, 9.8]));
+    put(egg(far ? 1 : 3), 'skin', (k) => box(k.head, k.H, [12.2, 12.4, 12.8])); put(egg(far ? 1 : 3), 'skin', (k) => box(head(k, 0, -5.6, 10), k.H, [8.2, 7.4, 9.8]));
     for (const s of [1, -1]) {
       const ear = (from, to, w, lift) => (k, p) => { const e = p.ear, pts = [head(k, 9 * s, 5, -2), head(k, 26 * s, 3 - 11 * e, -3 - 3 * e)], a = mixV(...pts, from), b = mixV(...pts, to), [c, x, y, z] = between(a, b, k.H[2]); return [add(c, k.H[2], lift), mul(x, 1.7), mul(y, 0.5), mul(z, w)]; };
-      put(egg(), 'skin', ear(0, 1, 5, 0)); put(egg(1), 'ear', ear(0.2, 0.9, 3, 1.1));
+      put(egg(far ? 1 : 2), 'skin', ear(0, 1, 5, 0)); if (far) continue; put(egg(1), 'ear', ear(0.2, 0.9, 3, 1.1));
       const eye = (r, out, x = 0, y = 0) => (k, p) => { const open = p.happy > 0.5 ? 0.22 : max(0.1, p.eye), n = nrm([0.72 * s + x, 0.1 + y, 0.7]), N = turn(k.H, n), X = nrm(cross(k.H[1], N)), Y = cross(N, X); return [add(k.head, turn(k.H, [n[0] * 12.2, n[1] * 12.4, n[2] * 12.8]), 1), mul(X, r), mul(Y, r * 1.12 * open), mul(N, out)]; };
       put(egg(), 'gold', eye(3.1, 0.7)); put(egg(), 'dark', eye(2.3, 1.15)); put(egg(1), 'shine', eye(0.75, 1.75, 0.05, 0.075));
       put(egg(1), 'dark', (k) => { const c = head(k, 2.6 * s, -3.6, 18.6); return box(c, k.H, [1.1, 0.7, 0.8]); });
     }
-    put(egg(1), 'mouth', (k, p) => box(head(k, 0, -8.6 - p.mouth * 0.8, 17.4), k.H, [2.4 + p.mouth * 1.6, 0.35 + 3 * max(0, p.mouth), 1.5]));
+    if (!far) put(egg(1), 'mouth', (k, p) => box(head(k, 0, -8.6 - p.mouth * 0.8, 17.4), k.H, [2.4 + p.mouth * 1.6, 0.35 + 3 * max(0, p.mouth), 1.5]));
     for (const n of ['fl', 'fr', 'bl', 'br']) {
       put(bone(6.3, 4.5), 'skin', (k) => between(k.legs[n].top, k.legs[n].knee, k.trunk[0])); put(egg(1), 'skin', (k) => box(k.legs[n].knee, k.trunk, [4.5, 4.5, 4.5]));
       put(bone(4.5, 3.7), 'skin', (k) => between(k.legs[n].knee, k.legs[n].paw, k.trunk[0]));
@@ -58,23 +58,33 @@
   // the white rim of the flat version: the far side of every part, grown a little, laid down just before the sheep itself
   const rim = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, vertexShader: `void main() { mat3 M = mat3(instanceMatrix); vec4 at = instanceMatrix * vec4(position, 1.0); at.xyz += normalize(M * (normal / vec3(dot(M[0], M[0]), dot(M[1], M[1]), dot(M[2], M[2])))) * 2.3; gl_Position = projectionMatrix * viewMatrix * at; }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0, 0.99, 0.95, 1.0); }' });
 
+  // a soft shade under each sheep, for when the computer is too slow for real shadows. Multiplies, so it can go among the solid things, before the rim
+  const disc = new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2), hue = new T.Color(), shift = new T.Color();
+  const blob = new T.ShaderMaterial({ blending: T.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, vertexShader: 'varying vec2 q; varying float far; void main() { q = position.xz; vec4 at = viewMatrix * instanceMatrix * vec4(position, 1.0); far = -at.z; gl_Position = projectionMatrix * at; }', fragmentShader: 'varying vec2 q; varying float far; void main() { float k = smoothstep(1.0, 0.3, length(q)) * smoothstep(1900.0, 900.0, far); gl_FragColor = vec4(vec3(1.0 - 0.8 * k), 1.0); }' });
+
   g.Flock = class {
-    constructor(scene, material, size, coat, fine = false) {
-      this.size = size; this.meshes = parts(fine).map(({ geo, tint, at }) => {
-        const m = new T.InstancedMesh(geo, material, size), c = new T.Color(COATS[coat][tint]); m.at = at; m.instanceMatrix.setUsage(T.DynamicDrawUsage);
-        for (let i = 0; i < size; i++) m.setColorAt(i, c); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+    constructor(scene, mats, size, coat, detail = 1) {
+      const fine = detail > 1; this.blobs = new T.InstancedMesh(disc, blob, size); this.blobs.instanceMatrix.setUsage(T.DynamicDrawUsage); this.blobs.frustumCulled = this.blobs.visible = false; this.blobs.renderOrder = 0.5; scene.add(this.blobs);
+      this.tones = []; this.meshes = parts(detail).map(({ geo, tint, at }) => {
+        const m = new T.InstancedMesh(geo, tint === 'wool' ? mats.wool : mats.skin, size), c = new T.Color(COATS[coat][tint]); m.at = at; if (tint === 'wool') m.plain = c; m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+        for (let i = 0; i < size; i++) m.setColorAt(i, c); m.count = 0; m.castShadow = detail > 0; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
         if (fine) { m.renderOrder = 2; const e = m.edge = new T.InstancedMesh(geo, rim, size); e.instanceMatrix = m.instanceMatrix; e.renderOrder = 1; e.frustumCulled = false; scene.add(e); }
         return m;
       });
     }
-    pose(i, p, x, y, z, s = 1) {
+    pose(i, p, x, y, z, s = 1, tone = 0) { // tone: -1 to 1, a greyer or a warmer fleece
+      if (this.tones[i] !== tone) { this.tones[i] = tone; for (const m of this.meshes) if (m.plain) { m.setColorAt(i, hue.copy(m.plain).multiply(shift.setRGB(1, 0.98 - 0.03 * tone, 0.97 - 0.11 * tone).multiplyScalar(0.97 + 0.05 * tone))); m.instanceColor.needsUpdate = true; } }
       const k = g.Sheep.solve(p), ax = nrm(sub(k.chest, k.hip)), lat = nrm(k.F[0]); k.trunk = [lat, cross(ax, lat), ax]; k.half = hypot(...sub(k.chest, k.hip)) / 2;
       for (const m of this.meshes) {
         const [c, X, Y, Z] = m.at(k, p); m.instanceMatrix.array.set([X[0] * s, X[1] * s, X[2] * s, 0, Y[0] * s, Y[1] * s, Y[2] * s, 0, Z[0] * s, Z[1] * s, Z[2] * s, 0, c[0] * s + x, c[1] * s + y, c[2] * s + z, 1], i * 16);
       }
+      if (this.blobs.visible) { // a soft round shade on the slope below; none on water
+        const g = Land.height(x, z), r = y > g + 1 ? 0 : s, u = (Land.height(x + 9, z) - g) / 9, v = (Land.height(x, z + 9) - g) / 9, a = sin(p.yaw), b = cos(p.yaw), W = 32 * r, L = 46 * r;
+        this.blobs.instanceMatrix.array.set([b * W, (b * u - a * v) * W, -a * W, 0, 0, 1, 0, 0, a * L, (a * u + b * v) * L, b * L, 0, x, g + 5, z, 1], i * 16);
+      }
       return k;
     }
-    done(count) { for (const m of this.meshes) { m.count = count; m.instanceMatrix.needsUpdate = true; } }
+    done(count) { this.blobs.count = count; this.blobs.instanceMatrix.needsUpdate = true; for (const m of this.meshes) { m.count = count; m.instanceMatrix.needsUpdate = true; } }
   };
   g.Flock.paint = paint;
 })(window);

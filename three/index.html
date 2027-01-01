@@ -23,6 +23,8 @@ button:hover, a.pill:hover { background: #ffffff24; }
 button[aria-pressed=true] { background: #fffdf8; color: #14240d; }
 :focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
 #moves { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; }
+#lab { position: fixed; left: 20px; top: 76px; flex-direction: column; font-size: 14px; }
+#lab button { min-height: 30px; padding: 3px 12px; text-align: left; }
 #hint { position: fixed; left: 50%; bottom: 84px; translate: -50% 0; margin: 0; padding: 7px 16px; width: max-content; max-width: 92vw; text-align: center; pointer-events: none; transition: opacity .8s 2s; }
 #hint.seen { opacity: 0; }
 #daisy { position: fixed; left: -16px; top: -16px; width: 32px; height: 32px; pointer-events: none; filter: drop-shadow(0 2px 2px #0006); }
@@ -39,6 +41,7 @@ button[aria-pressed=true] { background: #fffdf8; color: #14240d; }
   <div class="bar"><a class="pill" href="../plain.html?pet=sheep">2D</a></div>
 </header>
 <p id="hint">Move away from the sheep to run · right-drag to turn · scroll to zoom</p>
+<div id="lab" class="bar" role="group" aria-label="Compare the effects" hidden></div>
 <div id="moves" class="bar" role="group" aria-label="Things it does"></div>
 <svg id="daisy" viewBox="-16 -16 32 32" aria-hidden="true" hidden><g fill="#fffdf8"><ellipse id="p" cy="-9" rx="4" ry="6.5"/><use href="#p" transform="rotate(45)"/><use href="#p" transform="rotate(90)"/><use href="#p" transform="rotate(135)"/><use href="#p" transform="rotate(180)"/><use href="#p" transform="rotate(225)"/><use href="#p" transform="rotate(270)"/><use href="#p" transform="rotate(315)"/></g><circle r="5" fill="#f0b429"/></svg>
 <p id="sorry" hidden>This page needs WebGL, which this browser has switched off. The 2D version works without it.</p>
