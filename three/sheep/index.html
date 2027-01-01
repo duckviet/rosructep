@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheep cursor 3D</title>
 <meta name="description" content="A black sheep that chases your pointer across an endless meadow in three dimensions.">
-<link rel="icon" href="../sheep.svg" type="image/svg+xml">
+<link rel="icon" href="../../sheep.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
 * { box-sizing: border-box; }
@@ -35,21 +35,21 @@ button[aria-pressed=true] { background: #fffdf8; color: #14240d; }
 <body>
 <canvas id="view" role="img" aria-label="A black sheep on a meadow, following your pointer"></canvas>
 <header>
-  <h1><img src="../sheep.svg" alt="" width="40" height="40"><span>Sheep cursor 3D</span></h1>
+  <h1><img src="../../sheep.svg" alt="" width="40" height="40"><span>Sheep cursor 3D</span></h1>
   <span id="fps"></span>
   <div id="views" class="bar" role="group" aria-label="Camera"><button type="button" id="orbit">From above</button><button type="button" id="behind">Behind</button></div>
-  <div class="bar"><a class="pill" href="../plain.html?pet=sheep">2D</a></div>
+  <div class="bar"><a class="pill" href="../../plain.html?pet=sheep">2D</a></div>
 </header>
 <p id="hint">Move away from the sheep to run · right-drag to turn · scroll to zoom</p>
 <div id="lab" class="bar" role="group" aria-label="Compare the effects" hidden></div>
 <div id="moves" class="bar" role="group" aria-label="Things it does"></div>
 <svg id="daisy" viewBox="-16 -16 32 32" aria-hidden="true" hidden><g fill="#fffdf8"><ellipse id="p" cy="-9" rx="4" ry="6.5"/><use href="#p" transform="rotate(45)"/><use href="#p" transform="rotate(90)"/><use href="#p" transform="rotate(135)"/><use href="#p" transform="rotate(180)"/><use href="#p" transform="rotate(225)"/><use href="#p" transform="rotate(270)"/><use href="#p" transform="rotate(315)"/></g><circle r="5" fill="#f0b429"/></svg>
 <p id="sorry" hidden>This page needs WebGL, which this browser has switched off. The 2D version works without it.</p>
-<script src="three.min.js"></script>
-<script src="../sticker.js"></script>
-<script src="../shiba.js"></script>
-<script src="../sheep.js"></script>
-<script src="../follow.js"></script>
+<script src="../three.min.js"></script>
+<script src="../../sticker.js"></script>
+<script src="../../shiba.js"></script>
+<script src="../../sheep.js"></script>
+<script src="../../follow.js"></script>
 <script src="land.js"></script>
 <script src="flock.js"></script>
 <script src="world.js"></script>

@@ -1,4 +1,4 @@
-/* Input, camera, the herd, and the frame loop. The sheep's behaviour is ../follow.js, unchanged: here one unit of the skeleton is one unit of the world. */
+/* Input, camera, the herd, and the frame loop. The sheep's behaviour is ../../follow.js, unchanged: here one unit of the skeleton is one unit of the world. */
 (function () {
   'use strict';
   const T = THREE, { sin, cos, PI, hypot, atan2, min, max, abs, floor, tan } = Math, { height, track, random, seedOf, marksNear, pondAt, shore } = Land, { mixPose, smooth, wrap, clamp } = sticker(24);

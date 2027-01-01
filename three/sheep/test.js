@@ -1,4 +1,4 @@
-// node three/test.js
+// node three/sheep/test.js
 const assert = require('assert'), L = require('./land.js');
 for (const [x, z] of [[0, 0], [-2400, 100], [9e4, -7e4]]) assert(Number.isFinite(L.height(x, z)));
 let steep = 0; for (let x = -4000; x < 4000; x += 97) for (let z = -4000; z < 4000; z += 97) steep = Math.max(steep, Math.abs(L.height(x + 5, z) - L.height(x, z)) / 5);

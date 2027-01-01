@@ -1,4 +1,4 @@
-/* Sheep with volume, standing in the poses of ../sheep.js: the same skeleton and clips, but every bone carries a mesh.
+/* Sheep with volume, standing in the poses of ../../sheep.js: the same skeleton and clips, but every bone carries a mesh.
    All sheep of a flock are drawn together, one instanced mesh for each part of the body. */
 (function (g) {
   'use strict';

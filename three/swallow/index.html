@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swallow cursor 3D</title>
+<meta name="description" content="A swallow that flies after your pointer over printed fields, the snow half gone.">
+<link rel="icon" href="../../swallow.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2e8fc0; font: 500 16px/1.2 "Baloo 2", system-ui, sans-serif; color: #f2f8fa; user-select: none; touch-action: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: none; }
+header { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 14px 20px; pointer-events: none; }
+header > * { pointer-events: auto; }
+h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px #1d2c4c; }
+#fps, #hint, .bar { background: #1d2c4cd9; border-radius: 22px; }
+#fps { padding: 7px 14px; font-variant-numeric: tabular-nums; }
+.bar { display: flex; gap: 4px; padding: 5px; }
+button, a.pill { min-height: 36px; padding: 6px 14px; border: 0; border-radius: 18px; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer; }
+button:hover, a.pill:hover { background: #ffffff24; }
+button[aria-pressed=true] { background: #fffdf8; color: #1d2c4c; }
+:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
+#lab { position: fixed; left: 20px; top: 76px; flex-direction: column; font-size: 14px; }
+#lab button { min-height: 30px; padding: 3px 12px; text-align: left; }
+#hint { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; margin: 0; padding: 7px 16px; width: max-content; max-width: 92vw; text-align: center; pointer-events: none; transition: opacity .8s 2s; }
+#hint.seen { opacity: 0; }
+#dot { position: fixed; left: -16px; top: -16px; width: 32px; height: 32px; pointer-events: none; filter: drop-shadow(0 1px 1px #0005); }
+#sorry { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 20px; }
+@media (max-width: 640px) { h1 span, #fps { display: none; } header { padding: 10px; } button, a.pill { padding: 6px 11px; } }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="A swallow over wide fields, following your pointer"></canvas>
+<header>
+  <h1><img src="../../swallow.svg" alt="" width="40" height="40"><span>Swallow cursor 3D</span></h1>
+  <span id="fps"></span>
+  <div class="bar"><button type="button" id="sound">♪</button><a class="pill" href="../../pixi/index.html?pet=swallow">2D</a></div>
+</header>
+<p id="hint">The swallow flies towards your pointer · fly low to melt the snow · brush the wires to play them</p>
+<div id="lab" class="bar" role="group" aria-label="Compare the parts of the print" hidden></div>
+<svg id="dot" viewBox="-16 -16 32 32" aria-hidden="true" hidden><circle r="8" fill="#b8402a" stroke="#fffdf8" stroke-width="3"/></svg>
+<p id="sorry" hidden>This page needs WebGL, which this browser has switched off.</p>
+<script src="../three.min.js"></script>
+<script src="../../pixi/sky-art.js"></script>
+<script src="../../sticker.js"></script>
+<script src="../../koi.js"></script>
+<script src="../../bird.js"></script>
+<script src="land.js"></script>
+<script src="world.js"></script>
+<script src="bird.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
