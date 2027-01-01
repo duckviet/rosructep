@@ -4,7 +4,7 @@
   const T = THREE, { sin, cos, PI, hypot, floor, round, abs, sqrt, min, max } = Math, TAU = PI * 2, { random, seedOf, height, track, marksNear, pondAt, shore, GLSL } = Land;
   const rgb = (hex) => { const c = new T.Color(hex); return `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(5))})`; };
   const CHUNK = 1200, FAR = 4300, HAZE = '#cbdcb6';
-  const shared = { time: { value: 0 }, ponds: { value: Array.from({ length: 4 }, () => new T.Vector4(1e7, 1e7, 1, 0)) }, hero: { value: new T.Vector3() }, heroEye: { value: new T.Vector3(0, 0, -1e9) }, poppy: { value: new T.Vector3(1e7, 1e7, 1) }, wet: { value: 0 }, hole: { value: 1 }, fluffy: { value: 1 }, mirror: { value: 1 }, dapple: { value: 1 }, clouds: { value: 1 } };
+  const shared = { time: { value: 0 }, ponds: { value: Array.from({ length: 4 }, () => new T.Vector4(1e7, 1e7, 1, 0)) }, hero: { value: new T.Vector3() }, heroEye: { value: new T.Vector3(0, 0, -1e9) }, poppy: { value: new T.Vector3(1e7, 1e7, 1) }, wet: { value: 0 }, fluffy: { value: 1 }, mirror: { value: 1 }, dapple: { value: 1 }, clouds: { value: 1 } };
   // the sky for the sky itself and for the water that mirrors it
   const HEAVEN = `
     const vec3 SUN = vec3(0.67523, 0.61385, 0.40923);
@@ -33,14 +33,15 @@
       if (normal) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', normal); if (move) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', move);
       s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + tint); for (const [a, b] of pieces) s.fragmentShader = s.fragmentShader.replace(a, b);
     };
-    m.customProgramCacheKey = () => vars + normal + move + tint + pieces; return m;
+    m.customProgramCacheKey = () => vars + normal + move + tint + pieces; m.made = [opts, { vars, normal, move, tint, pieces }]; return m;
   }
   const oneSide = ['#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;']; // leaves are lit alike from both sides
-  // whatever is between the camera and the sheep opens up: a fine grid of holes, denser towards the sheep
-  const HOLE = `{ vec3 at = -vViewPosition; if (at.z > heroEye.z + 30.0) { float d = length(at.xy / at.z - heroEye.xy / heroEye.z) * -heroEye.z, k = smoothstep(130.0, 60.0, d) * 0.95; k = max(k, smoothstep(260.0, 130.0, -at.z) * 0.85); ivec2 q = ivec2(gl_FragCoord.xy) & 3; int b = ((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1); if (k > (float(b) + 0.5) / 16.0) discard; } }`;
+  // what is large and stands between the camera and the sheep, a tree or a mill, opens up: a fine grid of holes, whole round the sheep. What is small, a friend or a bush, only does when it is right before the eye
+  const [EYE, HOLE] = [0, 1].map((big) => `{ vec3 at = -vViewPosition; if (at.z > heroEye.z ${big ? '- 10.0' : '+ 30.0'}) { float d = length(at.xy / at.z - heroEye.xy / heroEye.z) * -heroEye.z, k = ${big ? 'smoothstep(165.0, 85.0, d)' : '0.0'}; k = max(k, smoothstep(${big ? '260.0, 130.0' : '150.0, 70.0'}, -at.z) * 0.85); ivec2 q = ivec2(gl_FragCoord.xy) & 3; int b = ((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1); if (k > (float(b) + 0.5) / 16.0) discard; } }`), small = (m) => m.small ??= lit(m.made[0], { ...m.made[1], tint: m.made[1].tint.replace(HOLE, EYE) });
+  const dress = (made, s) => { const all = [['bark', bark], ['solid', things], ['leaf', leaves]].filter(([k]) => made[k]), top = s * max(...all.map(([k]) => { made[k].computeBoundingBox(); return made[k].boundingBox.max.y; })); return all.map(([k, mat]) => [k, top > 110 ? mat : small(mat)]); }; // the sheep is some 90 high
   // wool and skin of the sheep: fine curls, a bright edge against the sun, and for the herd the holes too
-  const coat = (herd, curly) => lit({ vertexColors: true }, { vars: 'uniform vec3 heroEye; uniform float hole, fluffy; varying vec3 vFur; varying vec3 vShade;', move: 'vec3 transformed = position; vFur = position; vShade = cloud((instanceMatrix * vec4(position, 1.0)).xz);',
-    tint: (herd ? `if (hole > 0.5) ${HOLE}\n` : '') + `diffuseColor.rgb *= vShade; ${curly ? 'float curl = fluffy * smoothstep(1100.0, 350.0, vViewPosition.z); vec3 fur = vec3(noise(vFur.xy * 0.9 + vFur.z * 0.7), noise(vFur.yz * 0.9 + vFur.x * 0.7 + 19.0), noise(vFur.zx * 0.9 + vFur.y * 0.7 + 43.0)) - 0.5; diffuseColor.rgb *= 1.0 + curl * (0.34 * fur.x + 0.24 * (noise(vFur.xy * 2.6 + vFur.z * 2.1) - 0.5));' : ''}`,
+  const coat = (herd, curly) => lit({ vertexColors: true }, { vars: 'uniform vec3 heroEye; uniform float fluffy; varying vec3 vFur; varying vec3 vShade;', move: 'vec3 transformed = position; vFur = position; vShade = cloud((instanceMatrix * vec4(position, 1.0)).xz);',
+    tint: (herd ? EYE : '') + `diffuseColor.rgb *= vShade; ${curly ? 'float curl = fluffy * smoothstep(1100.0, 350.0, vViewPosition.z); vec3 fur = vec3(noise(vFur.xy * 0.9 + vFur.z * 0.7), noise(vFur.yz * 0.9 + vFur.x * 0.7 + 19.0), noise(vFur.zx * 0.9 + vFur.y * 0.7 + 43.0)) - 0.5; diffuseColor.rgb *= 1.0 + curl * (0.34 * fur.x + 0.24 * (noise(vFur.xy * 2.6 + vFur.z * 2.1) - 0.5));' : ''}`,
     pieces: [...(curly ? [['#include <normal_fragment_maps>', 'normal = normalize(normal + fur * 0.75 * curl);']] : []), ['#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float rim = pow(1.0 - max(dot(normalize(vNormal), V), 0.0), 3.0) * (0.1 + 0.5 * smoothstep(0.3, -0.7, dot(V, directionalLights[0].direction))); outgoingLight += fluffy * rim * vShade * directionalLights[0].color * (diffuseColor.rgb * 0.8 + 0.06); }
       #include <opaque_fragment>`]] });
   const things = lit({ vertexColors: true }, { vars: 'uniform vec3 heroEye; varying vec3 vVeil;', move: 'vec3 transformed = position; { vec4 at = modelMatrix * vec4(position, 1.0); vVeil = veil(sunny(at.xz)); }', tint: HOLE + ' diffuseColor.rgb *= vVeil;' });
@@ -223,7 +224,7 @@
 
   // ---- what stands at a landmark, and strewn over the rest
   function furnish(m, group, r) {
-    const put = (made, x, z, s = 1, turn = r() * TAU, sink = 0) => { const o = new T.Group(); for (const [k, mat] of [['bark', bark], ['solid', things], ['leaf', leaves]]) if (made[k]) { const q = new T.Mesh(made[k], mat); q.castShadow = k !== 'leaf' || !made.dense; q.receiveShadow = true; o.add(q); } o.position.set(m.x + x, height(m.x + x, m.z + z) - sink, m.z + z); o.rotation.y = turn; o.scale.setScalar(s); group.add(o); return o; };
+    const put = (made, x, z, s = 1, turn = r() * TAU, sink = 0) => { const o = new T.Group(); for (const [k, mat] of dress(made, s)) { const q = new T.Mesh(made[k], mat); q.castShadow = k !== 'leaf' || !made.dense; q.receiveShadow = true; o.add(q); } o.position.set(m.x + x, height(m.x + x, m.z + z) - sink, m.z + z); o.rotation.y = turn; o.scale.setScalar(s); group.add(o); return o; };
     const solid = (x, z, R) => group.userData.walls.push([m.x + x, m.z + z, R]), live = group.userData.live;
     if (m.kind === 'windmill') { put(tower(), 0, 0, 1, 0.35, 8); solid(0, 0, 74); const s = new T.Mesh(sails(), things), hub = new T.Group(); s.castShadow = true; hub.rotation.y = 0.35; hub.position.set(m.x + sin(0.35) * 64, height(m.x, m.z) + 254, m.z + cos(0.35) * 64); hub.add(s); group.add(hub); live.push((t) => { s.rotation.z = -t * 0.55; }); for (const [x, z] of [[-190, 60], [-230, 118], [170, 90]]) { put(bale(), x, z, 1, r() * 3); solid(x, z, 36); } }
     if (m.kind === 'hay') for (const [x, z] of [[-170, -60], [-20, -110], [130, -50], [-100, 70], [70, 80], [215, 60]]) { put(bale(), x, z, 0.95 + r() * 0.15, r() * 3); solid(x, z, 36); }
@@ -234,15 +235,15 @@
       const c = new T.CircleGeometry(m.r * 1.22, 48); c.rotateX(-PI / 2); const w = new T.Mesh(c, water); w.position.set(m.x, m.level, m.z); w.receiveShadow = true; group.add(w);
       const rim = (a, k) => { const x = cos(a) * m.r, z = sin(a) * m.r, q = shore(m, m.x + x, m.z + z); return [x * k / q, z * k / q]; };
       for (let i = 0; i < 15; i++) { const [x, z] = rim(r() * TAU, 1.02 + r() * 0.06), s = 9 + r() * 17; put(rock(i % 3), x, z, s, r() * TAU, s * 0.15); }
-      for (let i = 0; i < 10; i++) { const a = (i < 5 ? 2.6 : 5.4) + r() * 0.6, [x, z] = rim(a, 0.55 + r() * 0.3), o = new T.Mesh(pad(), things); o.position.set(m.x + x, m.level + 0.8, m.z + z); o.rotation.y = r() * TAU; o.scale.setScalar(13 + r() * 11); o.receiveShadow = true; group.add(o); }
-      for (const k of [0, 1]) { const o = new T.Mesh(duck(), things); o.castShadow = true; group.add(o); live.push((t) => { const a = t * 0.12 + k * 0.5, R = m.r * (0.5 + 0.12 * sin(t * 0.1 + k)); o.position.set(m.x + cos(a) * R, m.level - 1 + 0.6 * sin(t * 2.3 + k), m.z + sin(a) * R * 0.8); o.rotation.y = -a; }); }
+      for (let i = 0; i < 10; i++) { const a = (i < 5 ? 2.6 : 5.4) + r() * 0.6, [x, z] = rim(a, 0.55 + r() * 0.3), o = new T.Mesh(pad(), small(things)); o.position.set(m.x + x, m.level + 0.8, m.z + z); o.rotation.y = r() * TAU; o.scale.setScalar(13 + r() * 11); o.receiveShadow = true; group.add(o); }
+      for (const k of [0, 1]) { const o = new T.Mesh(duck(), small(things)); o.castShadow = true; group.add(o); live.push((t) => { const a = t * 0.12 + k * 0.5, R = m.r * (0.5 + 0.12 * sin(t * 0.1 + k)); o.position.set(m.x + cos(a) * R, m.level - 1 + 0.6 * sin(t * 2.3 + k), m.z + sin(a) * R * 0.8); o.rotation.y = -a; }); }
     }
   }
   function strew(cx, cz, group) { // single trees, bushes and rocks
     const r = random(seedOf(cx, cz, 7)), X = cx * CHUNK, Z = cz * CHUNK, near = marksNear(X + CHUNK / 2, Z + CHUNK / 2, CHUNK * 1.4);
     for (let i = 0; i < 7; i++) { const x = X + r() * CHUNK, z = Z + r() * CHUNK, k = r(), m = { x, z }; if (abs(z - track(x)) < 90 || hypot(x, z) < 330 || near.some((q) => hypot(q.x - x, q.z - z) < q.r * 1.5 + 160)) continue;
       const made = k < 0.1 ? oak() : k < 0.3 ? pine(floor(r() * 3)) : k < 0.72 ? bush(floor(r() * 3)) : rock(floor(r() * 3)), s = k < 0.1 ? 0.8 + r() * 0.3 : k < 0.3 ? 0.8 + r() * 0.5 : k < 0.72 ? 0.8 + r() * 0.7 : 9 + r() * 16;
-      const o = new T.Group(); for (const [key, mat] of [['bark', bark], ['solid', things], ['leaf', leaves]]) if (made[key]) { const q = new T.Mesh(made[key], mat); q.castShadow = key !== 'leaf' || !made.dense; q.receiveShadow = true; o.add(q); } o.position.set(x, height(x, z) - 2, z); o.rotation.y = r() * TAU; o.scale.setScalar(s); group.add(o); if (k < 0.3) group.userData.walls.push([x, z, k < 0.1 ? 28 : 14]); else if (k > 0.72) group.userData.walls.push([x, z, s]); }
+      const o = new T.Group(); for (const [key, mat] of dress(made, s)) { const q = new T.Mesh(made[key], mat); q.castShadow = key !== 'leaf' || !made.dense; q.receiveShadow = true; o.add(q); } o.position.set(x, height(x, z) - 2, z); o.rotation.y = r() * TAU; o.scale.setScalar(s); group.add(o); if (k < 0.3) group.userData.walls.push([x, z, k < 0.1 ? 28 : 14]); else if (k > 0.72) group.userData.walls.push([x, z, s]); }
   }
 
   g.World = class {

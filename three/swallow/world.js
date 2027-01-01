@@ -4,7 +4,7 @@
   'use strict';
   const T = THREE, { sin, cos, PI, max, floor, abs, hypot, ceil, sqrt } = Math, TAU = PI * 2, { RISE, height, plan, random, ROW, POLE, CELL, TOP, DROP, SAG } = Land;
   const rgb = (h) => `vec3(${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4))})`;
-  const shared = { time: { value: 0 }, screen: { value: new T.Vector3(1, 1, 1) }, hero: { value: new T.Vector3(0, 0, 1e9) }, steps: { value: 1 }, grain: { value: 1 }, strokes: { value: 1 }, thaw: { value: null }, plot: { value: new T.Vector3() } }; // screen: width, height in real pixels, and how many of them make one px; hero: where on the screen the swallow is, and how far off
+  const shared = { big: { value: 1 }, time: { value: 0 }, screen: { value: new T.Vector3(1, 1, 1) }, hero: { value: new T.Vector3(0, 0, 1e9) }, steps: { value: 1 }, grain: { value: 1 }, strokes: { value: 1 }, thaw: { value: null }, plot: { value: new T.Vector3() } }; // screen: width, height in real pixels, and how many of them make one px; hero: where on the screen the swallow is, and how far off
   const SPRING = new Land.Thaw(), map = new T.DataTexture(SPRING.data, SPRING.N, SPRING.N); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = map.minFilter = T.LinearFilter; shared.thaw.value = map; shared.plot.value.z = SPRING.N * SPRING.SIDE;
   const COMMON = `
     uniform float time, steps, grain, strokes; uniform vec3 screen, hero, plot; uniform sampler2D thaw; const vec3 SUN = vec3(0.56, 0.72, 0.41);
@@ -42,11 +42,11 @@
   })();
   const MAST = solid([...box(0, -20, 0, 15, TOP + 40, 15, WOOD), ...box(13, TOP - 170, 0, 18, 40, 20, STEEL), ...[0, 1, 2, 3, 4].flatMap((i) => [...box(0, TOP - DROP * i - 8, 0, 66, 6, 7, WOOD), ...[-28, 28].flatMap((x) => box(x, TOP - DROP * i - 2, 0, 7, 10, 7, WHITE))])]);
 
-  const SEE = `if (vAway < hero.z + 30.0) { vec2 q = (gl_FragCoord.xy / screen.xy * 2.0 - 1.0 - hero.xy) * vec2(screen.x / screen.y, 1.0); if (max(0.12, smoothstep(0.3, 0.6, length(q))) * smoothstep(70.0, 260.0, vAway) < hash(floor(gl_FragCoord.xy / screen.z / 2.0))) discard; } // what stands before the swallow is seen through, like paper worn to dots`;
+  const SEE = `if (big > 0.5 && vAway < hero.z + 30.0) { vec2 q = (gl_FragCoord.xy / screen.xy * 2.0 - 1.0 - hero.xy) * vec2(screen.x / screen.y, 1.0); if (max(0.12, smoothstep(0.3, 0.6, length(q))) * smoothstep(70.0, 260.0, vAway) < hash(floor(gl_FragCoord.xy / screen.z / 2.0))) discard; } // what is large and stands before the swallow is seen through, like paper worn to dots`;
   const solidLook = flat(`attribute vec2 aUv; attribute float aKind; attribute vec4 aAt; varying vec2 vUv2; varying vec3 vWorld; varying float vKind, vAway; // aAt: x, z, size, turned
     void main() { float s = sin(aAt.w), c = cos(aAt.w); vec3 p = position * aAt.z; p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); vWorld = p + vec3(aAt.x, height(aAt.xy) - 5.0, aAt.y); vUv2 = aUv; vKind = aKind; vAway = distance(vWorld, cameraPosition); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`, `
     varying vec2 vUv2; varying vec3 vWorld; varying float vKind, vAway;
-    void main() {
+    uniform float big; void main() {
       ${SEE}
       vec2 u = vUv2; float px = length(fwidth(u)) * 0.7, k = floor(vKind + 0.5); vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld))), c;
       float up = fine(vec2(u.x, u.y * 0.22), 3.0, px), wide = fine(u * vec2(0.6, 0.9) + 60.0, 15.0, px), sun = step(0.12, dot(n, SUN) + 0.16 * (wide - 0.5));
@@ -64,13 +64,13 @@
 
   // ---- what stands in the fields: things.js gives the shapes, this one shader prints them all
   const model = (s) => { const geo = new T.BufferGeometry(); for (const [k, v, n] of [['position', s.root, 3], ['aOff', s.off, 3], ['aOut', s.out, 3], ['aLook', s.look, 4]]) geo.setAttribute(k, new T.BufferAttribute(new Float32Array(v), n)); geo.setIndex(s.index); return geo; };
-  const thingLook = (range, cloud) => flat(`attribute vec3 aOff, aOut; attribute vec4 aAt, aLook; attribute float aBloom; varying vec3 vWorld, vOut; varying vec4 vLook; varying float vAway, vSpring; // aAt: x, z, size, turned; aLook: across, along, kind, seed; aBloom: when spring came, or how high a cloud hangs
+  const thingLook = (range, cloud, big = 1) => flat(`attribute vec3 aOff, aOut; attribute vec4 aAt, aLook; attribute float aBloom; varying vec3 vWorld, vOut; varying vec4 vLook; varying float vAway, vSpring; // aAt: x, z, size, turned; aLook: across, along, kind, seed; aBloom: when spring came, or how high a cloud hangs
     void main() { vec3 seat = vec3(aAt.x, ${cloud ? 'aBloom' : 'height(aAt.xy) - 5.0 * aAt.z'}, aAt.y) + modelMatrix[3].xyz; float k = aLook.z, s = sin(aAt.w), c = cos(aAt.w), far = distance(seat, cameraPosition), size = aAt.z * smoothstep(${range}.0, ${range}.0 * 0.86, far), u = clamp((time - aBloom) * 1.5 - 0.6 * aLook.w, 0.0, 1.0); vSpring = u; // it rises like a page of a pop-up book
       vec3 off = aOff; if (k > 4.5 && k < 6.5) off *= u + 0.5 * sin(u * 3.1416); else if (k < 1.5 || k == 7.0) off *= max(1.0, far / (projectionMatrix[1][1] * screen.y * max(0.2, length(aOff) * aAt.z))); // a leaf grows from its twig; a far twig stays wide enough to be seen
       vec3 p = position + off; p.xz += (k < 1.5 || (k > 4.5 && k < 7.5) ? 1.0 : 0.0) * vec2(5.0, 3.0) * p.y * p.y / (k > 6.5 ? 9000.0 : 60000.0) * sin(time * 1.3 + aAt.x * 0.011 + p.y * 0.008); p *= size; p = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
       vWorld = p + seat; vOut = vec3(aOut.x * c + aOut.z * s, aOut.y, aOut.z * c - aOut.x * s); vLook = aLook; vAway = distance(vWorld, cameraPosition); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`, `
     varying vec3 vWorld, vOut; varying vec4 vLook; varying float vAway, vSpring;
-    void main() {
+    uniform float big; void main() {
       ${SEE}
       float k = floor(vLook.z + 0.5), seed = vLook.w, px = length(fwidth(vLook.xy)) * 0.7; vec3 n = k > 2.5 && k < 3.5 ? normalize(cross(dFdx(vWorld), dFdy(vWorld))) : normalize(vOut), c;  float sun = dot(n, SUN);
       if (k < 1.5) { float up = fine(vec2(vLook.x, vLook.y * 0.2) + seed * 90.0, 3.0, px), t = sun + 0.9 * (up - 0.5); c = k < 0.5 ? (t < -0.05 ? ${rgb('#7d4340')} : t < 0.5 ? ${rgb('#ad6354')} : ${rgb('#d79a84')}) : (t < -0.05 ? ${rgb('#8d6a60')} : t < 0.45 ? ${rgb('#bb947f')} : ${rgb('#e3cdb0')}); }
@@ -82,7 +82,7 @@
       else if (k > 7.5) { float a = fine(vLook.xy * vec2(0.3, 1.0), 26.0, px), b = fine(vLook.xy * vec2(0.5, 1.0) + 70.0, 90.0, px), t = sun * 0.9 + 0.5 * (a - 0.5) + 0.7 * (b - 0.5) + 0.5 * (seed - 0.5); c = t < -0.34 ? ${rgb('#a3b7d0')} : t < -0.02 ? ${rgb('#c0d2e1')} : t < 0.34 ? ${rgb('#d9e8ee')} : t < 0.72 ? ${rgb('#eaf4f5')} : ${rgb('#fbf8ef')}; }
       else { float t = seed * 0.8 + 0.45 * vLook.y; c = t < 0.35 ? ${rgb('#b5692a')} : t < 0.8 ? ${rgb('#dd9433')} : ${rgb('#f0c069')}; c = mix(c, t < 0.35 ? ${rgb('#5b7a3a')} : t < 0.8 ? ${rgb('#8ba044')} : ${rgb('#b5c15c')}, step(0.5, vSpring)); }
       gl_FragColor = vec4(${cloud ? 'c' : 'air(c, 1.0, vAway, 0.0)'}, 1.0);
-    }`, {}, { side: T.DoubleSide });
+    }`, { big: { value: big } }, { side: T.DoubleSide });
 
   const CARD = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const cards = (sheet) => flat(`attribute vec4 aAt, aBox; varying vec2 vMap; uniform vec2 uSheet; // aAt: place and size. They always face the viewer
@@ -121,7 +121,7 @@
       this.houses = add(many(HOUSE, 40), solidLook); this.masts = add(many(MAST, 24), solidLook);
       this.shades = add(many(new T.PlaneGeometry(1, 1, 5, 3).rotateX(-PI / 2), 1600), flat('attribute vec4 aAt; varying vec2 vQ; varying vec2 vP; void main() { vec2 p = aAt.xy + position.xz * aAt.zw; vQ = position.xz * 2.0; vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, height(p) + 1.5, p.y, 1.0); }', `varying vec2 vQ, vP; void main() { float d = length(vQ) + 0.5 * (noise(vP / vec2(34.0, 6.0)) - 0.5); if (d > 0.82) discard; gl_FragColor = vec4(${rgb('#3b2440')} * 0.34, 0.34); }`, {}, { ...PRINT, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), -3);
       const board = (n) => { const geo = many(CARD, n); geo.setAttribute('aBox', new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)); return geo; };
-      const look = thingLook(5200), low = thingLook(2650); this.things = [[Things.MODELS, 0], [Things.FAR, 1]].flatMap(([all, far]) => Object.entries(all).flatMap(([art, shapes]) => shapes.map((s, i) => { const n = 400, geo = many(model(s), n); geo.setAttribute('aBloom', new T.InstancedBufferAttribute(new Float32Array(n), 1)); return { art, i, far, of: shapes.length, mesh: add(geo, art[0] === 'g' ? low : look) }; })));
+      const look = thingLook(5200), shortLook = thingLook(2650, false, 0), low = thingLook(5200, false, 0); this.things = [[Things.MODELS, 0], [Things.FAR, 1]].flatMap(([all, far]) => Object.entries(all).flatMap(([art, shapes]) => shapes.map((s, i) => { const n = 400, geo = many(model(s), n); geo.setAttribute('aBloom', new T.InstancedBufferAttribute(new Float32Array(n), 1)); return { art, i, far, of: shapes.length, mesh: add(geo, art[0] === 'g' ? shortLook : art === 'fence' || art === 'rock' ? low : look) }; })));
       const heap = (range, n) => { const mat = thingLook(range, true); return Things.CLOUDS.map((q) => { const geo = many(model(q), n); geo.setAttribute('aBloom', new T.InstancedBufferAttribute(new Float32Array(n), 1)); return add(geo, mat); }); };
       this.clouds = heap(7200, 30); this.heaps = heap(20000, 13); const q = random(8, 8); // the great clouds behind the mountains go with you
       this.hang(this.heaps, Array.from({ length: 13 }, (_, i) => { const a = (i + 0.7 * q()) / 13 * TAU; return { art: floor(q() * 3), x: sin(a) * 10300, y: 150 + q() * 500, z: cos(a) * 10300, size: 3 + q() * 3, yaw: a }; }));

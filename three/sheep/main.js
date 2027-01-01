@@ -78,9 +78,9 @@
 
   // ---- frames. The detail comes down until the computer keeps up
   const LEVELS = [[2, 1, 2048, true], [2, 1, 2048], [1.25, 0.7, 2048], [1, 0.4, 1024], [0.6, 0.12, 0]];
-  const fx = { hole: true, blob: true, fluff: true, far: true, pond: true, leaves: true, clouds: true, lens: true }; let composer = null, locked = false; // every effect can be switched off, to compare: see #lab
+  const fx = { blob: true, fluff: true, far: true, pond: true, leaves: true, clouds: true, lens: true }; let composer = null, locked = false; // every effect can be switched off, to compare: see #lab
   function effects() { // what LEVELS allows and fx asks for
-    const L = World.looks, [, , shadow, lens] = LEVELS[level]; L.hole.value = +fx.hole; L.fluffy.value = +fx.fluff; L.mirror.value = +fx.pond; L.dapple.value = +fx.leaves; L.clouds.value = +fx.clouds; for (const f of [flock, distant, me]) f.blobs.visible = fx.blob && !shadow;
+    const L = World.looks, [, , shadow, lens] = LEVELS[level]; L.fluffy.value = +fx.fluff; L.mirror.value = +fx.pond; L.dapple.value = +fx.leaves; L.clouds.value = +fx.clouds; for (const f of [flock, distant, me]) f.blobs.visible = fx.blob && !shadow;
     if (!(lens && fx.lens)) { composer?.dispose(); composer = null; renderer.autoClear = true; return; } // the composer had switched clearing off
     if (!composer) { composer = new T.EffectComposer(renderer, { frameBufferType: T.HalfFloatType, multisampling: 4 }); composer.addPass(new T.RenderPass(scene, camera)); composer.addPass(new T.EffectPass(camera, new T.TiltShiftEffect({ focusArea: 0.8, feather: 0.4, kernelSize: 0 }), new T.HueSaturationEffect({ saturation: 0.08 }), new T.BrightnessContrastEffect({ brightness: 0.015, contrast: 0.03 }), new T.VignetteEffect({ offset: 0.25, darkness: 0.35 }))); }
     composer.setSize(innerWidth, innerHeight, false);
@@ -119,7 +119,7 @@
   if (location.hash === '#lab') {
     const lab = $('lab'), add = (label, click, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (on !== undefined) b.setAttribute('aria-pressed', on); b.onclick = () => click(b); lab.append(b); return b; }; lab.hidden = false;
     for (const [name, label] of [['above', 'Above'], ['behind', 'Low'], ['pond', 'Pond']]) add(label, () => look(name));
-    for (const [name, label] of [['hole', 'See-through herd'], ['blob', 'Round shades (detail 4)'], ['fluff', 'Wool'], ['far', 'Simple far sheep'], ['pond', 'Water'], ['leaves', 'Leaf shade'], ['clouds', 'Cloud shade'], ['lens', 'Lens (detail 0)']]) add(label, (b) => { set(name, !fx[name]); b.setAttribute('aria-pressed', fx[name]); }, true);
+    for (const [name, label] of [['blob', 'Round shades (detail 4)'], ['fluff', 'Wool'], ['far', 'Simple far sheep'], ['pond', 'Water'], ['leaves', 'Leaf shade'], ['clouds', 'Cloud shade'], ['lens', 'Lens (detail 0)']]) add(label, (b) => { set(name, !fx[name]); b.setAttribute('aria-pressed', fx[name]); }, true);
     const all = LEVELS.map((_, n) => add(`Detail ${n}`, () => { hold(n); all.forEach((b, i) => b.setAttribute('aria-pressed', i === n)); }, n === 0)); locked = true;
   }
   function start() { signs.z = sign('z', '#1d2a14', 17); signs.star = sign('★', '#e0a21b', 20); signs.baa = sign('BAA!', '#2f5424', 32); world.around(0, 0, true); gather(); last = performance.now(); renderer.setAnimationLoop(step); }
