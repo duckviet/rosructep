@@ -14,7 +14,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0f2c48; fon
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: none; }
 header { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 14px 20px; pointer-events: none; }
 header > * { pointer-events: auto; }
-h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px #0e2038; }
+h1 a { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+h1 { margin: 0 auto 0 0; font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px #0e2038; }
 #fps, #hint, .bar { background: #0e2038d0; border-radius: 22px; }
 #fps { padding: 7px 14px; font-variant-numeric: tabular-nums; }
 .bar { display: flex; gap: 4px; padding: 5px; }
@@ -38,7 +39,7 @@ button[aria-pressed=true] { background: #fffdf8; color: #0e2038; }
 <canvas id="view" role="img" aria-label="An octopus in a sea of gold lacquer, following your pointer"></canvas>
 <div id="veil"></div>
 <header>
-  <h1><img src="../../octopus.svg" alt="" width="40" height="40"><span>Octopus cursor 3D</span></h1>
+  <h1><a href="../index.html" title="All eight worlds"><img src="../../octopus.svg" alt="" width="40" height="40"><span>Octopus cursor 3D</span></a></h1>
   <span id="fps"></span>
   <div class="bar" role="group" aria-label="Camera"><button type="button" id="orbit">Around</button><button type="button" id="behind">Follow</button></div>
   <div class="bar" role="group" aria-label="Go to"><button type="button" id="reef">Reef</button><button type="button" id="kelp">Kelp</button><button type="button" id="wreck">Wreck</button><button type="button" id="deep">Deep</button></div>

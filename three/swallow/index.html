@@ -14,6 +14,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2e8fc0; fon
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: none; }
 header { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 14px 20px; pointer-events: none; }
 header > * { pointer-events: auto; }
+h1 a { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
 h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px #1d2c4c; }
 #fps, #hint, .bar { background: #1d2c4cd9; border-radius: 22px; }
 #fps { padding: 7px 14px; font-variant-numeric: tabular-nums; }
@@ -34,7 +35,7 @@ button[aria-pressed=true] { background: #fffdf8; color: #1d2c4c; }
 <body>
 <canvas id="view" role="img" aria-label="A swallow over wide fields, following your pointer"></canvas>
 <header>
-  <h1><img src="../../swallow.svg" alt="" width="40" height="40"><span>Swallow cursor 3D</span></h1>
+  <h1><a href="../index.html" title="All eight worlds"><img src="../../swallow.svg" alt="" width="40" height="40"><span>Swallow cursor 3D</span></a></h1>
   <span id="fps"></span>
   <div class="bar" role="group" aria-label="Camera"><button type="button" id="orbit">Around</button><button type="button" id="behind">Behind</button></div>
   <div class="bar"><button type="button" id="sound">♪</button><a class="pill" href="../../pixi/index.html?pet=swallow">2D</a></div>

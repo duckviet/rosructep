@@ -14,6 +14,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #3f6f2f; fon
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: none; }
 header { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 14px 20px; pointer-events: none; }
 header > * { pointer-events: auto; }
+h1 a { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
 h1 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px #14240d; }
 #fps, #hint, .bar { background: #14240dc7; border-radius: 22px; }
 #fps { padding: 7px 14px; font-variant-numeric: tabular-nums; }
@@ -35,7 +36,7 @@ button[aria-pressed=true] { background: #fffdf8; color: #14240d; }
 <body>
 <canvas id="view" role="img" aria-label="A Shiba in a garden, following your pointer"></canvas>
 <header>
-  <h1><img src="../../shiba.svg" alt="" width="40" height="40"><span>Shiba cursor 3D</span></h1>
+  <h1><a href="../index.html" title="All eight worlds"><img src="../../shiba.svg" alt="" width="40" height="40"><span>Shiba cursor 3D</span></a></h1>
   <span id="fps"></span>
   <div id="views" class="bar" role="group" aria-label="Camera"><button type="button" id="orbit">From above</button><button type="button" id="behind">Behind</button></div>
   <div class="bar"><a class="pill" href="../../pixi/index.html?pet=shiba">2D</a></div>
