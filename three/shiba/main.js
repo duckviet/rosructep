@@ -40,6 +40,7 @@
   const turn = {}; addEventListener('keydown', (e) => { turn[e.key] = 1; }); addEventListener('keyup', (e) => { turn[e.key] = 0; }); addEventListener('blur', () => { for (const k in turn) turn[k] = 0; });
   const show = () => { $('orbit').setAttribute('aria-pressed', !cam.behind); $('behind').setAttribute('aria-pressed', cam.behind); };
   $('orbit').onclick = () => { cam.behind = false; Object.assign(cam, { turn: 0, tilt: 0.5, far: 480 }); show(); }; $('behind').onclick = () => { cam.behind = true; Object.assign(cam, { tilt: 0.24, far: 330 }); show(); }; show();
+  let dark = 0; const hour = (n, now) => { dark = n; if (now || still) World.looks.night.value = n; $('day').setAttribute('aria-pressed', !n); $('night').setAttribute('aria-pressed', !!n); }; $('day').onclick = () => hour(0); $('night').onclick = () => hour(1); hour(0);
   for (const [name, label] of [['walk', 'Move'], [Pet.on.click, 'Left paw'], [Pet.on.right, 'Right paw'], [Pet.on.hold, 'Both paws'], [Pet.on.double, 'Bark'], [Pet.on.scroll, 'Roll'], [Pet.on.soft, 'Happy'], [Pet.on.hard, 'Dizzy'], ['stretch', 'Stretch'], ['loading', 'Load'], ['sleep', 'Rest']]) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; $('moves').append(b);
     b.onclick = () => { if (name === 'walk') strollUntil = performance.now() + 2600; else if (name === 'sleep') { hero.action = null; hero.still = 99; } else if (name === 'loading') { hero.action = null; hero.loading = true; clearTimeout(loadTimer); loadTimer = setTimeout(() => { hero.loading = false; }, 3000); } else hero.play(name); };
@@ -70,7 +71,7 @@
     cam.turn += ((turn.ArrowLeft || 0) - (turn.ArrowRight || 0)) * 1.6 * dt; cam.tilt = clamp(cam.tilt + ((turn.ArrowUp || 0) - (turn.ArrowDown || 0)) * dt, 0.1, 1.35);
     const X = cam.x + sin(cam.turn) * cos(cam.tilt) * cam.far, Z = cam.z + cos(cam.turn) * cos(cam.tilt) * cam.far; camera.position.set(X, 40 + sin(cam.tilt) * cam.far, Z); camera.lookAt(cam.x, 40, cam.z); camera.updateMatrixWorld();
 
-    world.update(clock, cam.x, cam.z, [hero.x, hero.y, pose.y, 1], camera); renderer.render(scene, camera);
+    const N = World.looks.night; N.value += clamp(dark - N.value, -dt / 1.6, dt / 1.6); world.update(clock, cam.x, cam.z, [hero.x, hero.y, pose.y, 1], camera); renderer.render(scene, camera);
   }
   // ---- index.html#lab: the same places each time, every part of the drawing on a switch, the detail held still
   const PLACES = { garden: [0, 0, 0, 0.5, 560], low: [-60, -60, 0.35, 0.16, 330], face: [0, 40, 0, 0.2, 200], path: [900, 300, -0.5, 0.42, 560] };
@@ -83,5 +84,5 @@
   }
   function start() { signs.z = sign('z', '#2b1b14', 17); signs.star = sign('★', '#e0a21b', 20); signs.woof = sign('WOOF!', '#b93a22', 30); world.around(0, 0, true); last = performance.now(); renderer.setAnimationLoop(step); }
   Promise.race([document.fonts.load('800 84px "Baloo 2"'), new Promise((r) => setTimeout(r, 900))]).then(start, start);
-  window.view3d = { hero, cam, renderer, world, scene, camera, look, hold, draw: () => renderer.render(scene, camera), state: () => ({ level, fps: Math.round(1 / pace) }) };
+  window.view3d = { hero, cam, renderer, world, scene, camera, look, hold, hour, draw: () => renderer.render(scene, camera), state: () => ({ level, fps: Math.round(1 / pace) }) };
 })();

@@ -16,10 +16,10 @@
     for (let n = 0; n < 5; n++) { const x = X + r() * CELL, z = Z + r() * CELL, kind = floor(r() * 3); for (let m = 0; m < 4 + r() * 6; m++) { const a = x + (r() - 0.5) * 130, b = z + (r() - 0.5) * 90; if (b > FENCE + 30 && abs(b - path(a)) > 45 && things.every((o) => hypot(o.x - a, o.z - b) > SIZE[o.kind] + 12)) blooms.push([a, b, kind, 0.8 + r() * 0.5]); } }
     const out = { things, blooms }; plans.set(key, out); return out;
   }
-  function push(x, z, r) { // a disc of radius r, moved out of whatever stands there -> [x, z]
+  function push(x, z, r) { // a disc of radius r, moved out of whatever stands there, but for a bush: one goes through those -> [x, z]
     const near = []; for (let j = floor((z - 200) / CELL); j <= floor((z + 200) / CELL); j++) for (let i = floor((x - 200) / CELL); i <= floor((x + 200) / CELL); i++) near.push(...plan(i, j).things);
     for (let pass = 0; pass < 6; pass++) { let moved = false;
-      for (const o of near) { const dx = x - o.x, dz = z - o.z;
+      for (const o of near) { if (o.kind === 'bush') continue; const dx = x - o.x, dz = z - o.z;
         if (o.kind === 'kennel') { const s = sin(o.turn), c = Math.cos(o.turn), u = dx * c - dz * s, v = dx * s + dz * c, a = 92 + r, b = 84 + r; if (abs(u) >= a || abs(v) >= b) continue; let U = u, V = v; if (a - abs(u) < b - abs(v)) U = u < 0 ? -a : a; else V = v < 0 ? -b : b; x = o.x + U * c + V * s; z = o.z - U * s + V * c; moved = true; continue; }
         const R = SIZE[o.kind] * o.size + r, d = hypot(dx, dz); if (d >= R - 1e-6) continue; x = o.x + (d ? dx / d : 1) * R; z = o.z + (d ? dz / d : 0) * R; moved = true; }
       if (z < FENCE + 14 + r) { z = FENCE + 14 + r; moved = true; } if (!moved) break; }
