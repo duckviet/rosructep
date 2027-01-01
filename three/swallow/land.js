@@ -21,8 +21,8 @@
   const egg = (Y, R, H) => (x, y, z) => { const a = x / R, b = (y - Y) / H, c = z / R, l = hypot(a, b, c) || 1e-6, n = [a / R, b / H, c / R], k = hypot(...n) || 1e-6; return [(l - 1) * l / k, n[0] / k, n[1] / k, n[2] / k]; };
   const cone = (R, H) => (x, y, z) => { const d = hypot(x, z) || 1e-6, l = hypot(R, H), a = H / l, b = R / l; return [(d - R) * a + y * b, x / d * a, b, z / d * a]; };
   const planes = (...list) => (x, y, z) => list.reduce((m, [a, b, c, d]) => { const k = a * x + b * y + c * z - d; return k > m[0] ? [k, a, b, c] : m; }, [-1e9, 0, 1, 0]);
-  const SOLID = { // in pixels of the picture, or units of the house in world.js
-    bare: [post(11, 120), egg(178, 112, 84)], twigs: [egg(165, 40, 160)], hay: [cone(138, 222)], rock: [egg(20, 58, 48)], grass0: [], grass1: [],
+  const SOLID = { // in the units of things.js, or of the house in world.js. A poplar is only its trunk: leaves give way, and the crowns of a row would close into a pocket
+    bare: [post(11, 120), egg(178, 112, 84)], twigs: [post(7, 290)], hay: [cone(150, 235)], rock: [egg(20, 58, 48)], grass0: [], grass1: [],
     fence: [planes([1, 0, 0, 100], [-1, 0, 0, 100], [0, 0, 1, 5], [0, 0, -1, 5], [0, 1, 0, 90])], house: [planes([1, 0, 0, 252], [-1, 0, 0, 340], [0, 0, 1, 149], [0, 0, -1, 149], [0, 0.659, 0.752, 203], [0, 0.659, -0.752, 203])], mast: [post(9, 450), planes([1, 0, 0, 33], [-1, 0, 0, 33], [0, 0, 1, 8], [0, 0, -1, 8], [0, 1, 0, 450], [0, -1, 0, -322])],
   };
   const cells = new Map(), solids = (i, j) => { const key = `${i},${j}`; let c = cells.get(key); if (!c) { const p = plan(i, j); c = p.things.filter((o) => SOLID[o.art].length).map((o) => ({ ...o, yaw: o.art === 'fence' ? -o.yaw : 0 })); if (p.house) c.push({ ...p.house, art: 'house' }); for (const o of c) o.y = height(o.x, o.z) - 5 * (o.art === 'house' ? 1 : o.size); if (cells.size > 400) cells.clear(); cells.set(key, c); } return c; };

@@ -36,20 +36,22 @@ button[aria-pressed=true] { background: #fffdf8; color: #1d2c4c; }
 <header>
   <h1><img src="../../swallow.svg" alt="" width="40" height="40"><span>Swallow cursor 3D</span></h1>
   <span id="fps"></span>
+  <div class="bar" role="group" aria-label="Camera"><button type="button" id="orbit">Around</button><button type="button" id="behind">Behind</button></div>
   <div class="bar"><button type="button" id="sound">♪</button><a class="pill" href="../../pixi/index.html?pet=swallow">2D</a></div>
 </header>
-<p id="hint">The swallow flies towards your pointer · fly low to melt the snow · brush the wires to play them</p>
+<p id="hint">The swallow flies towards your pointer · fly low to melt the snow · right-drag to look around</p>
 <div id="lab" class="bar" role="group" aria-label="Compare the parts of the print" hidden></div>
 <svg id="dot" viewBox="-16 -16 32 32" aria-hidden="true" hidden><circle r="8" fill="#b8402a" stroke="#fffdf8" stroke-width="3"/></svg>
 <p id="sorry" hidden>This page needs WebGL, which this browser has switched off.</p>
-<script src="../three.min.js"></script>
-<script src="../../pixi/sky-art.js"></script>
-<script src="../../sticker.js"></script>
-<script src="../../koi.js"></script>
-<script src="../../bird.js"></script>
-<script src="land.js"></script>
-<script src="world.js"></script>
-<script src="bird.js"></script>
-<script src="main.js"></script>
+<!-- raise v in every line when a script changes: a browser may otherwise join a new page to an old script -->
+<script src="../three.min.js?v=5"></script>
+<script src="../../sticker.js?v=5"></script>
+<script src="../../koi.js?v=5"></script>
+<script src="../../bird.js?v=5"></script>
+<script src="land.js?v=5"></script>
+<script src="things.js?v=5"></script>
+<script src="world.js?v=5"></script>
+<script src="bird.js?v=5"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>
