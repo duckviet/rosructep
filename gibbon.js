@@ -5,8 +5,8 @@
   const { sin, cos, hypot, atan2, acos, exp, min, max, abs, PI } = Math;
   const { TAU, add, nrm, dot, clamp, smooth, flat, basis, turn, poly, skin, ball, onBall, rimOf, paint, spot, text, S, C, bump, seq, plus } = (g.sticker || require('./sticker.js'))(8);
   const COATS = {
-    gold: { fur: '#f6d58b', shade: '#dfa65f', line: '#a86a3a', ring: '#fff1cf', tuft: '#dfa65f', ear: '#b9785e' },
-    black: { fur: '#4b4152', shade: '#352d3d', line: '#1d1724', ring: '#f2b56b', tuft: '#6d6177', ear: '#8a6a70' }, // the male: black, with golden cheeks
+    gold: { fur: '#f6d58b', shade: '#dfa65f', line: '#a86a3a', ring: '#fff1cf', tuft: '#dfa65f', ear: '#7d5450', crown: '#5d4038' },
+    black: { fur: '#4b4152', shade: '#352d3d', line: '#1d1724', ring: '#f2b56b', tuft: '#6d6177', ear: '#8a6a70', crown: '#2b2433' }, // the male: black, with golden cheeks
   };
   const COL = { face: '#38262f', skin: '#4a333c', ink: '#17121a', paper: '#fffdf8', vine: '#4d6b45', leaf: '#6f9a58' }, UPPER = 27, LOWER = 29, SCALE = 1.3, FACE = 0.62;
   const REST = {
@@ -30,25 +30,31 @@
     const k = solve(p), K = COATS[look.coat || 'gold'], edge = [], body = ball([0, 0, 0], k.B, [12.5, 18.5, 11.5]), head = ball(k.head, k.Bh, [14, 13, 12.5]);
     const fill = (P, c) => { if (P) { ctx.fillStyle = c; ctx.fill(P); } }, line = (P, c, w) => { if (P) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(P); } }, solid = (P, c) => { line(P, K.line, 2); fill(P, c); edge.push([P, 9]); };
     ctx.save(); ctx.translate(p.x * k.m, p.y); ctx.lineJoin = ctx.lineCap = 'round'; ctx.save(); ctx.rotate(k.tilt);
-    const long = ([a, b, c], w, col, hand) => { // fur down to the wrist, then a dark hand with fingers
-      const P = new Path2D(); P.moveTo(...a); P.quadraticCurveTo(b[0] + (b[0] - (a[0] + c[0]) / 2) * 0.35, b[1] + (b[1] - (a[1] + c[1]) / 2) * 0.35, ...c); line(P, K.line, w + 2); line(P, col, w); edge.push([P, w + 9]);
-      const t = atan2(c[1] - b[1], c[0] - b[0]), H = new Path2D(); for (const s of hand ? [-0.55, 0, 0.5] : [-0.3, 0.35]) { H.moveTo(c[0] - 2 * cos(t), c[1] - 2 * sin(t)); H.lineTo(c[0] + 6 * cos(t + s), c[1] + 6 * sin(t + s)); } line(H, COL.skin, 4.4); edge.push([H, 11]);
+    const at = ([a, b, c], t) => { const m = [b[0] + (b[0] - (a[0] + c[0]) / 2) * 0.35, b[1] + (b[1] - (a[1] + c[1]) / 2) * 0.35], u = 1 - t; return [0, 1].map((i) => u * u * a[i] + 2 * u * t * m[i] + t * t * c[i]); };
+    const long = (L, w, col, hand) => { // fur, strong at the shoulder and thin at the wrist, with a fringe under it; then a dark hand with fingers
+      const [a, b, c] = L, one = [], two = [], N = 18, hang = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0 ? 1 : -1;
+      for (let i = 0; i <= N; i++) { const t = i / N, q = at(L, t), h = at(L, min(1, t + 0.02)), g = at(L, max(0, t - 0.02)), d = hypot(h[0] - g[0], h[1] - g[1]) || 1, n = [-(h[1] - g[1]) / d, (h[0] - g[0]) / d], r = w * (0.62 - 0.26 * t + 0.05 * sin(PI * t)); for (const [side, s] of [[one, 1], [two, -1]]) { const fringe = s === hang && i % 3 === 0 && i > 3 && i < N ? 1.5 : 0; side.push([q[0] + n[0] * s * (r + fringe), q[1] + n[1] * s * (r + fringe)]); } }
+      const P = poly([...one, ...two.reverse()]), J = new Path2D(); J.arc(...a, w * 0.62, 0, TAU); line(P, K.line, 2); fill(P, col); fill(J, col); edge.push([P, 9], [J, 9]);
+      const e = at(L, 0.86), t = atan2(c[1] - e[1], c[0] - e[0]), H = new Path2D(), M = new Path2D(), k = hand ? 1 : 0.8; M.ellipse(c[0] + 1.2 * cos(t), c[1] + 1.2 * sin(t), 4, 3.3, t, 0, TAU);
+      for (const [s, l] of [[-0.42, 8.2], [-0.12, 9.4], [0.2, 8.8], [hang * 1.15, 5.6]]) { H.moveTo(c[0] + 2 * cos(t + s), c[1] + 2 * sin(t + s)); H.lineTo(c[0] + l * k * cos(t + s), c[1] + l * k * sin(t + s)); } line(H, COL.skin, 2.5); fill(M, COL.skin); edge.push([H, 9.5], [M, 7]);
     };
     const tufts = (e, list) => { const T = new Path2D(); for (const d of list) if (dot(nrm(d), e.eye) > 0.15) { T.moveTo(...onBall(e, nrm(d))); T.lineTo(...onBall(e, nrm(add(d, [0, -0.28, 0])))); } line(T, K.tuft, 1.5); };
     const near = k.way > 0 ? 1 : 0, far = near ^ 1, up = [p.hy0 < -30, p.hy1 < -30]; // near: towards the viewer. A raised arm goes behind the head, or it would hide the face
     long(k.arms[far], 7.5, K.shade, true); long(k.legs[far], 8, K.shade); if (up[near]) long(k.arms[near], 8, K.fur, true);
-    const trunk = rimOf(body); solid(trunk, K.fur); ctx.save(); ctx.clip(trunk); if (K === COATS.gold) fill(paint(body, spot([0, -0.2, 1], 0.6, 0.85)), K.ring); ctx.restore(); tufts(body, [[0.5, 0.5, 0.7], [0.75, 0.1, 0.6], [-0.6, 0.4, 0.7], [-0.7, -0.1, 0.6], [0.6, -0.4, 0.6]]);
+    const trunk = rimOf(body); solid(trunk, K.fur); ctx.save(); ctx.clip(trunk); fill(paint(body, spot([0, -1, 0], 1.3, 1.3)), K.shade); fill(paint(body, spot([0, -0.7, 0], 1.25, 1.25)), K.fur); if (K === COATS.gold) fill(paint(body, spot([0, -0.2, 1], 0.6, 0.85)), K.ring); ctx.restore(); tufts(body, [[0.5, 0.5, 0.7], [0.75, 0.1, 0.6], [-0.6, 0.4, 0.7], [-0.7, -0.1, 0.6], [0.6, -0.4, 0.6]]);
     long(k.legs[near], 8.5, K.fur);
-    const ear = (s) => { const o = add(add(add(k.head, k.Bh[0], 14.5 * s), k.Bh[1], 3.5), k.Bh[2], -1), [x, y] = flat(o), wide = 3.4 + 2.6 * abs(cos(p.yaw + p.look)), E = new Path2D(), I = new Path2D(); E.ellipse(x, y, wide, 6.6, 0, 0, TAU); I.ellipse(x + 0.6 * k.way, y + 0.5, wide * 0.55, 3.9, 0, 0, TAU); solid(E, K.fur); fill(I, K.ear); };
+    const ear = (s) => { const o = add(add(add(k.head, k.Bh[0], 13.6 * s), k.Bh[1], 2.5), k.Bh[2], -1.5), [x, y] = flat(o), wide = 2.8 + 1.4 * abs(cos(p.yaw + p.look)), E = new Path2D(), I = new Path2D(); E.ellipse(x, y, wide, 4.8, 0, 0, TAU); I.ellipse(x + 0.4 * k.way, y + 0.4, wide * 0.58, 3, 0, 0, TAU); solid(E, K.fur); fill(I, K.ear); };
     const [back, front] = dot(k.Bh[0], [0, 0, 1]) > 0 ? [-1, 1] : [1, -1]; ear(back); if (abs(k.Bh[0][2]) < 0.25) ear(front);
-    const skull = rimOf(head); solid(skull, K.fur); ctx.save(); ctx.clip(skull); fill(paint(head, spot([0, -0.08, 1], 0.92, 0.88)), K.ring); fill(paint(head, spot([0, -0.12, 1], 0.66, 0.6)), COL.face); ctx.restore(); tufts(head, [[0.15, 0.9, 0.5], [-0.2, 0.92, 0.45], [0, 0.98, 0.3]]);
+    const skull = rimOf(head), [cx, cy] = flat(k.head), mane = poly(Array.from({ length: 60 }, (_, i) => { const t = i / 60 * TAU, low = smooth(sin(t) * 1.6 + 0.5), r = 1 + low * (0.05 + (i % 4 === 0 ? 0.1 : 0)); return [cx + 14 * r * cos(t), cy + 13 * r * sin(t)]; })); // a ruff, fuller on the cheeks
+    solid(mane, K.fur); fill(skull, K.fur); ctx.save(); ctx.clip(mane); fill(paint(head, spot([0, 1, -0.05], 1.05, 1.05)), K.crown);
+    fill(paint(head, spot([0, -0.1, 1], 0.86, 0.8)), K.ring); for (const s of [1, -1]) fill(paint(head, spot([0.3 * s, 0.1, 0.95], 0.4, 0.38)), COL.face); fill(paint(head, spot([0, -0.24, 1], 0.5, 0.44)), COL.face); /* a heart-shaped face */ ctx.restore();
     if (abs(k.Bh[0][2]) >= 0.25) ear(front); // the near one lies on the side of the head
     for (const s of [1, -1]) {
       const e = [0.33 * s, 0.1, 0.93];
-      if (p.eye > 0.3 && p.happy < 0.5) { fill(paint(head, spot(e, 0.23, 0.25 * p.eye)), COL.paper); fill(paint(head, spot(e, 0.165, 0.19 * p.eye)), COL.ink); const h = nrm([e[0] - 0.04, e[1] + 0.08, e[2]]); if (dot(h, head.eye) > 0.05) fill(paint(head, spot(h, 0.06, 0.06)), COL.paper); }
+      if (p.eye > 0.3 && p.happy < 0.5) { fill(paint(head, spot(e, 0.25, 0.27 * p.eye)), COL.paper); fill(paint(head, spot(e, 0.195, 0.22 * p.eye)), COL.ink); const h = nrm([e[0] - 0.04, e[1] + 0.08, e[2]]); if (dot(h, head.eye) > 0.05) fill(paint(head, spot(h, 0.08, 0.08)), COL.paper); }
       else line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => [e[0] + 0.17 * t, e[1] + (p.happy >= 0.5 ? 0.12 : -0.1) * (1 - t * t), e[2]]), false), COL.paper, 2);
     }
-    fill(paint(head, spot([0, -0.2, 1], 0.1, 0.06)), COL.ink); if (p.mouth > 0.08) { fill(paint(head, spot([0, -0.47, 0.9], 0.1 + 0.08 * p.mouth, 0.05 + 0.19 * p.mouth)), '#8c3b3f'); } else line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => [0.17 * t, -0.4 - 0.08 * (1 - t * t), 0.9]), false), '#c98f86', 1.6);
+    fill(paint(head, spot([0, -0.2, 1], 0.11, 0.07)), '#8d6a68'); if (p.mouth > 0.08) { fill(paint(head, spot([0, -0.47, 0.9], 0.1 + 0.08 * p.mouth, 0.05 + 0.19 * p.mouth)), '#8c3b3f'); } else line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => [0.17 * t, -0.4 - 0.08 * (1 - t * t), 0.9]), false), '#c98f86', 1.6);
     if (!up[near]) long(k.arms[near], 8, K.fur, true);
     ctx.globalCompositeOperation = 'destination-over'; if (look.edge !== false) for (const [P, w] of edge) line(P, COL.paper, w); ctx.restore();
     if (p.vine > 0.02) { // its piece of vine, under everything

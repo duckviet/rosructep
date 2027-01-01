@@ -7,17 +7,17 @@
     (g.sticker || require('./sticker.js'))(48);
   // The one you play is black, the shoal is red. For the white one with red and black blotches, make 'kohaku' the default coat in draw().
   const COATS = {
-    black: { skin: '#1f2224', rim: '#54595b', fin: '#2d3134', ray: '#666c6e', scale: '#50575a', ring: '#ecd9a4', line: '#d8c793', pink: '#6d3b38' },
-    gold: { skin: '#e6ae35', rim: '#9c6514', fin: '#f4cd68', ray: '#c08a26', scale: '#a86f16', ring: '#fff3c4', line: '#6b430c', pink: '#f08a4a' },
-    red: { skin: '#d62a1c', rim: '#8e150e', fin: '#e4513a', ray: '#a81f14', scale: '#a51c12', line: '#4a0b07', pink: '#f0785f' },
-    kohaku: { skin: '#fff0e2', rim: '#d99a78', fin: '#ffcfad', ray: '#eba477', line: '#17222b', pink: '#f59a8c', red: '#e2492b', black: '#2a2b33' },
+    black: { skin: '#22272d', rim: '#0f1216', fin: '#4b5661', tip: '#8896a1', ray: '#a5b1ba', scale: '#5b6670', sheen: '#46525e', belly: '#aaa79e', ring: '#f5cf6b', line: '#e6d6a6', pink: '#b0605a' },
+    gold: { skin: '#e6ae35', rim: '#9c6514', fin: '#f4cd68', ray: '#c08a26', scale: '#a86f16', tip: '#fff0bd', sheen: '#f7cf66', belly: '#fff1c9', ring: '#fff3c4', line: '#6b430c', pink: '#f08a4a' },
+    red: { skin: '#d62a1c', rim: '#8e150e', fin: '#e4513a', ray: '#a81f14', scale: '#a51c12', tip: '#f7a48c', sheen: '#ea4b36', belly: '#f7b49c', line: '#4a0b07', pink: '#f0785f' },
+    kohaku: { skin: '#fff0e2', rim: '#d99a78', fin: '#ffcfad', ray: '#eba477', tip: '#fff3e6', sheen: '#fffaf3', belly: '#ffffff', line: '#17222b', pink: '#f59a8c', red: '#e2492b', black: '#2a2b33' },
   };
   // the same fish in watercolour, for look.wash: a pale ground, the pigment that gathers at its edge, and pools of paint: lit ones for the back, cool ones for the flanks
   const WASH = {
-    black: { skin: '#232c42', rim: '#0f1626', fin: '#34415f', ray: '#8fa3c0', lit: ['#42527a', '#565f86', '#2f3c5c'], cool: ['#141b2e', '#211e3c', '#111828'], ring: '#f0dfae', line: '#e2d3a2', pink: '#a8626a' },
-    gold: { skin: '#eec266', rim: '#9c5f3c', fin: '#f5d58c', ray: '#c98a4a', lit: ['#fbe7ab', '#fff5d6', '#f3b45e'], cool: ['#d58a4c', '#b9738a', '#cf7f5a'], ring: '#fff3c4', line: '#6b3a24', pink: '#ee8f62' },
-    red: { skin: '#dc5a3e', rim: '#93303a', fin: '#ea8064', ray: '#b8433f', lit: ['#f2936c', '#f9bd99', '#e76a45'], cool: ['#c03a34', '#a03456', '#b53a3c'], line: '#5a1a22', pink: '#f7a88c' },
-    kohaku: { skin: '#f1e9de', rim: '#8f86a8', fin: '#f3ddd0', ray: '#cf9f98', lit: ['#fffaf0', '#fdeee0', '#fff6ea'], cool: ['#c6c7de', '#d9c3cc', '#b4c0dc'], line: '#2a2f45', pink: '#f2a08e', red: '#dd5a3f' },
+    black: { skin: '#232c42', rim: '#0f1626', fin: '#43527a', tip: '#93a6c6', ray: '#b3c3da', lit: ['#42527a', '#565f86', '#2f3c5c'], cool: ['#141b2e', '#211e3c', '#111828'], ring: '#f0dfae', line: '#e2d3a2', pink: '#a8626a' },
+    gold: { skin: '#eec266', rim: '#9c5f3c', fin: '#f5d58c', tip: '#fff3cf', ray: '#c98a4a', lit: ['#fbe7ab', '#fff5d6', '#f3b45e'], cool: ['#d58a4c', '#b9738a', '#cf7f5a'], ring: '#fff3c4', line: '#6b3a24', pink: '#ee8f62' },
+    red: { skin: '#dc5a3e', rim: '#93303a', fin: '#ea8064', tip: '#f9c7ae', ray: '#b8433f', lit: ['#f2936c', '#f9bd99', '#e76a45'], cool: ['#c03a34', '#a03456', '#b53a3c'], line: '#5a1a22', pink: '#f7a88c' },
+    kohaku: { skin: '#f1e9de', rim: '#8f86a8', fin: '#f3ddd0', tip: '#fffaf4', ray: '#cf9f98', lit: ['#fffaf0', '#fdeee0', '#fff6ea'], cool: ['#c6c7de', '#d9c3cc', '#b4c0dc'], line: '#2a2f45', pink: '#f2a08e', red: '#dd5a3f' },
   };
   const POOLS = Array.from({ length: 30 }, (_, i) => { const r = (k) => { const v = sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, cool = i % 2; return { cool, tone: Math.floor(r(1) * 3), at: [0.03 + 0.95 * r(2), cool ? (r(3) < 0.5 ? -1 : 1) * (0.75 + 0.7 * r(4)) : 1.3 * (r(4) - 0.55), 0.028 + 0.06 * r(5), 0.3 + 0.5 * r(6), 9 * r(7)] }; });
   const COL = { ink: '#17222b', paper: '#fffdf8' };
@@ -49,20 +49,20 @@
 
   // ---- shapes ----
   // a fin: a leaf along the curve a-b-c, `wide` = the direction it is broad in
-  function leaf(a, b, c, wide, w) {
+  function leaf(a, b, c, wide, w, from = 0) { // narrow where it is set in, broad and round at its end; from: only the outer part
     const L = [], R = [];
     for (let i = 0; i <= 14; i++) {
-      const t = i / 14, q = mixV(mixV(a, b, t), mixV(b, c, t), t), h = w * sin(PI * (0.07 + 0.93 * t) ** 1.25);
+      const t = from + (1 - from) * i / 14, q = mixV(mixV(a, b, t), mixV(b, c, t), t), h = w * sin(PI * (0.17 + 0.83 * t) ** 1.7);
       L.push(flat(add(q, wide, h))); R.push(flat(add(q, wide, -h)));
     }
     return poly([...L, ...R.reverse()]);
   }
-  const rays = (a, b, c, wide, w) => [-0.45, 0, 0.45].map((k) => poly([0.15, 0.4, 0.6, 0.8].map((t) => flat(add(mixV(mixV(a, b, t), mixV(b, c, t), t), wide, k * w * sin(PI * t ** 1.1)))), false));
+  const rays = (a, b, c, wide, w) => [-0.45, 0, 0.45].map((k) => poly([0.15, 0.4, 0.6, 0.8].map((t) => flat(add(mixV(mixV(a, b, t), mixV(b, c, t), t), wide, k * w * sin(PI * (0.17 + 0.83 * t) ** 1.7) * 1.2))), false));
   function fins(k, p) {
     const list = [];
-    const fin = (key, a, b, c, wide, w) => list.push({ key, P: leaf(a, b, c, wide, w), rays: rays(a, b, c, wide, w) });
+    const fin = (key, a, b, c, wide, w) => list.push({ key, P: leaf(a, b, c, wide, w), tip: leaf(a, b, c, wide, w, 0.66), rays: rays(a, b, c, wide, w) });
     for (const s of [1, -1]) {
-      for (const [where, long, w, open] of [[0.25, 31, 7.5, p.flare], [0.56, 15, 4, 0.3 + 0.4 * p.flare]]) {
+      for (const [where, long, w, open] of [[0.25, 31, 9.5, p.flare], [0.56, 17, 5.4, 0.3 + 0.4 * p.flare]]) {
         const j = k.at(where), out = mul(j.lat, s), base = add(add(j.p, out, j.r * 0.72), k.up, -j.r * 0.45), lift = where < 0.5 ? (s > 0 ? p.flapL : p.flapR) : 0;
         const a = 0.35 + 0.95 * open, dir = nrm(add(add(mul(out, sin(a)), j.fwd, -cos(a)), k.up, lift - 0.12));
         const tip = add(add(base, dir, long), j.fwd, -long * 0.28), wide = nrm(add(j.fwd, dir, -dot(j.fwd, dir)));
@@ -70,10 +70,15 @@
       }
     }
     const e = k.at(1), f = k.at(1.18), g2 = k.at(1.4);
-    for (const s of [1, -1]) { // two tail lobes, one a little higher than the other
-      const out = add(mul(f.lat, s * (5 + 13 * p.fan)), k.up, s * 5), b = add(add(e.p, f.fwd, -14), out, 0.35), c = add(add(add(e.p, f.fwd, -16), g2.fwd, -18), out);
-      fin(-99, add(e.p, e.fwd, 4), b, c, nrm(add(f.lat, k.up, 0.35 * s)), 6);
-    }
+    // the tail: one veil with two lobes, one a little higher than the other, that trails behind the swing of the body
+    const root = add(e.p, e.fwd, 5), out = (s, w, back, trail = 0) => add(add(add(add(e.p, f.fwd, -back), g2.fwd, -trail), f.lat, s * w), k.up, s * w * 0.3), W = 8 + 15 * p.fan, veil = () => {
+      const Q = [], bend = (a, b, c, n = 9) => { for (let i = 0; i <= n; i++) { const t = i / n; Q.push(flat(mixV(mixV(a, b, t), mixV(b, c, t), t))); } }, far = (s) => out(s, W * 0.92, 15, 25), notch = out(0, 0, 15, 7);
+      bend(add(root, e.lat, 3.4), out(1, W * 0.9, 10, 0), far(1));
+      bend(far(1), out(1, W * 0.42, 15, 22), notch); bend(notch, out(-1, W * 0.42, 15, 22), far(-1));
+      bend(far(-1), out(-1, W * 0.9, 10, 0), add(root, e.lat, -3.4));
+      return poly(Q);
+    };
+    list.push({ key: -99, P: veil(), rays: [0.82, 0.6, 0.36, -0.36, -0.6, -0.82].map((u) => { const s = Math.sign(u), v = Math.abs(u), end = out(s, W * v * 0.95, 15, 5 + 17 * v ** 1.4), mid = out(s, W * v * 0.55, 9, 0); return poly([0.2, 0.4, 0.6, 0.8, 0.94].map((t) => flat(mixV(mixV(root, mid, t), mixV(mid, end, t), t))), false); }) });
     return list;
   }
   // a blotch on the back: outline in (s along the body, angle from the top), bent round the edge where it leaves sight
@@ -91,7 +96,7 @@
   const RED = [[0.4, 0.1, 0.13, 1.15, 1], [0.7, -0.25, 0.085, 1.2, 4], [0.93, 0, 0.05, 1.6, 2]];
   const BLACK = [[0.265, -0.75, 0.028, 0.32, 3], [0.55, 0.65, 0.035, 0.45, 5], [0.81, 0.4, 0.025, 0.6, 1]];
 
-  function scales(k, rows = 13, whole) { // rows of small arcs over the back, open towards the head
+  function scales(k, rows = 14, whole) { // rows of small arcs over the back, open towards the head
     const P = new Path2D(), view = [0, SE, CE];
     for (let i = 0; i < rows; i++) {
       const s = 0.24 + i * 0.056, j = k.at(s), back = flat(mul(j.fwd, -1)), a = atan2(back[1], back[0]), size = 0.25 * j.r + 0.4;
@@ -109,10 +114,10 @@
     ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
 
     const h = k.at(0.1), H = [h.lat, k.up, h.fwd], head = ball(h.p, H, [12.6, 11.5, 16.5]);
-    const whisker = (s) => { const a = add(add(h.p, h.fwd, 14), h.lat, 4.5 * s); return poly([a, add(add(a, h.lat, 4 * s), h.fwd, 3), add(add(a, h.lat, 8 * s), h.fwd, 0.5)].map((q) => flat(add(q, k.up, -3))), false); };
-    for (const s of [1, -1]) line(whisker(s), K.rim, W ? 1.1 : 1.8);
+    const whisker = (s) => { const a = add(add(h.p, h.fwd, 14), h.lat, 4.5 * s); return poly([0, 0.25, 0.5, 0.75, 1].map((t) => add(add(a, h.lat, s * 10 * t), h.fwd, 4 * sin(PI * 0.8 * t) - 3 * t * t)).map((q) => flat(add(q, k.up, -3))), false); };
+    for (const s of [1, -1]) line(whisker(s), K.fin, W ? 1.2 : 1.8);
     const all = fins(k, p).sort((a, b) => a.key - b.key);
-    const fin = (f) => { if (W) ctx.globalAlpha = 0.72; line(f.P, K.rim, W ? 1.1 : 2.2); fill(f.P, K.fin); ctx.globalAlpha = 1; for (const r of f.rays) line(r, K.ray, 1); edge.push(f.P); };
+    const fin = (f) => { if (W) ctx.globalAlpha = 0.72; line(f.P, K.rim, W ? 1.1 : 2.2); fill(f.P, K.fin); ctx.globalAlpha *= 0.55; fill(f.tip, K.tip); ctx.globalAlpha = 1; for (const r of f.rays) line(r, K.ray, 1); edge.push(f.P); };
     all.filter((f) => f.key < 0).forEach(fin);
 
     // dorsal fin: a low sail on the back
@@ -131,6 +136,7 @@
     fill(body, K.skin); fill(face, K.skin);
     ctx.save(); ctx.clip(union(body, face));
     if (W) for (const q of POOLS) { ctx.globalAlpha = q.cool ? 0.42 : 0.55; fill(blotch(k, ...q.at), (q.cool ? K.cool : K.lit)[q.tone]); } ctx.globalAlpha = 1;
+    if (!W) { for (const s of [1, -1]) fill(blotch(k, 0.42, 1.75 * s, 0.4, 0.62, 2), K.belly); fill(blotch(k, 0.45, -0.25, 0.36, 0.42, 1), K.sheen); fill(paint(head, spot([-0.2, 0.95, 0.1], 0.42, 0.5)), K.sheen); fill(paint(head, spot([0, -0.35, 1], 0.75, 0.45)), K.belly); } // a pale belly and light on the back
     if (K.red) {
       for (const b of RED) fill(blotch(k, ...b), K.red);
       if (K.black) for (const b of BLACK) fill(blotch(k, ...b), K.black);
@@ -146,9 +152,9 @@
       fill(paint(head, spot([0.72 * s, 0.05, 0.75], 0.15, 0.1)), K.pink);
       const e = [0.78 * s, 0.42, 0.52];
       if (p.eye > 0.3 && p.happy < 0.5) {
-        if (K.ring) fill(paint(head, spot(e, 0.25, 0.25 * p.eye)), K.ring);
-        fill(paint(head, spot(e, K.ring ? 0.17 : 0.2, (K.ring ? 0.17 : 0.2) * p.eye)), COL.ink);
-        const shine = nrm(add(e, [-0.03 * s, 0.09, 0.02])); if (dot(shine, head.eye) > 0.15) fill(paint(head, spot(shine, 0.065, 0.065 * p.eye)), COL.paper);
+        if (K.ring) fill(paint(head, spot(e, 0.3, 0.3 * p.eye)), K.ring);
+        fill(paint(head, spot(e, 0.22, 0.22 * p.eye)), COL.ink);
+        const shine = nrm(add(e, [-0.03 * s, 0.09, 0.02])); if (dot(shine, head.eye) > 0.15) fill(paint(head, spot(shine, 0.09, 0.09 * p.eye)), COL.paper);
       } else line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => add(e, [-0.1 * s * t, (p.happy >= 0.5 ? 0.16 : -0.12) * (1 - t * t), 0.17 * t])), false), K.line, 2);
     }
     if (p.mouth > 0.08) { fill(paint(head, spot([0, 0.12, 1], 0.34 * p.mouth + 0.06, 0.3 * p.mouth + 0.04)), K.rim); fill(paint(head, spot([0, 0.12, 1], 0.24 * p.mouth, 0.2 * p.mouth)), COL.ink); }

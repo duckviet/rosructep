@@ -50,28 +50,35 @@
     };
     const mantle = ball(k.mantle.c, k.B, k.mantle.r), head = ball(k.head.c, k.B, k.head.r), front = depth(k.B[2]) > -0.35;
     const shell = () => { if (p.shell < 0.02) return; const c = ball(k.at(0, 16, -9), k.B, [27 * p.shell, 25 * p.shell, 25 * p.shell]), P = rimOf(c); line(P, '#9a6a4e', 2.6); fill(P, '#f3d9b8'); edge.push(P); ctx.save(); ctx.clip(P); for (let i = -4; i <= 4; i++) line(paint(c, Array.from({ length: 12 }, (_, j) => { const a = -0.3 + j * 0.26; return [0.95 * sin(i * 0.36) * sin(a + 0.4), cos(a - 0.5), -sin(a - 0.5) - 0.1]; }), false), i % 2 ? '#e2a987' : '#c98a68', 3); ctx.restore(); };
+    // the skin between the arms, hung from one to the next
+    const web = () => { const P = new Path2D(); k.arms.forEach(({ pts }, i) => { const next = k.arms[(i + 1) % ARMS].pts, [a, b, c, d, m] = [pts[0], pts[7], next[7], next[0], mixV(pts[4], next[4], 0.5)].map(flat); P.moveTo(...a); P.lineTo(...b); P.quadraticCurveTo(...m, ...c); P.lineTo(...d); P.closePath(); }); line(P, K.rim, 2.4); fill(P, K.dark); edge.push(P); };
+    // mantle and head are one body: first the outline round both, then the skin
+    const whole = [rimOf(mantle), rimOf(head), skin([[mixV(k.mantle.c, k.head.c, 0.25), 0.78 * min(...k.mantle.r)], [mixV(k.mantle.c, k.head.c, 0.85), 0.92 * k.head.r[1]]])], body = () => { for (const P of whole) { line(P, K.rim, 2.4); edge.push(P); } for (const P of whole) fill(P, K.skin); };
     const dome = () => {
-      const P = rimOf(mantle); line(P, K.rim, 2.4); fill(P, K.skin); edge.push(P); ctx.save(); ctx.clip(P);
-      fill(paint(mantle, spot([-0.45, 0.85, 0.25], 0.62, 0.5)), K.light); for (const [d, r] of [[[0.55, 0.7, -0.45], 0.2], [[0.15, 0.9, -0.5], 0.14], [[0.75, 0.35, -0.2], 0.15], [[-0.5, 0.55, -0.7], 0.19], [[-0.1, 0.6, -0.85], 0.13], [[0.35, 0.3, -0.9], 0.17], [[0.42, 0.95, 0.12], 0.11], [[-0.85, 0.2, -0.45], 0.14]]) fill(paint(mantle, spot(d, r, r)), K.dark); ctx.restore();
+      const P = whole[0]; fill(P, K.skin); ctx.save(); ctx.clip(P);
+      ctx.globalAlpha = 0.45; fill(paint(mantle, spot([-0.3, 0.9, 0.1], 0.85, 0.75)), K.light); ctx.globalAlpha = 1; fill(paint(mantle, spot([-0.5, 0.85, -0.1], 0.34, 0.24)), K.light); fill(paint(mantle, spot([-0.72, 0.62, 0.22], 0.1, 0.1)), K.light); for (const [d, r] of [[[0.55, 0.7, -0.45], 0.2], [[0.15, 0.9, -0.5], 0.14], [[0.75, 0.35, -0.2], 0.15], [[-0.5, 0.55, -0.7], 0.19], [[-0.1, 0.6, -0.85], 0.13], [[0.35, 0.3, -0.9], 0.17], [[0.42, 0.95, 0.12], 0.11], [[-0.85, 0.2, -0.45], 0.14]]) fill(paint(mantle, spot(d, r, r)), K.dark); ctx.restore();
     };
     const face = () => {
-      const P = rimOf(head); line(P, K.rim, 2.4); fill(P, K.skin); edge.push(P); const Q = rimOf(mantle); ctx.save(); ctx.clip(Q); fill(P, K.skin); ctx.restore();
+      if (!front) fill(whole[1], K.skin);
       for (const s of [1, -1]) {
-        fill(paint(head, spot([0.72 * s, -0.12, 0.72], 0.17, 0.12)), K.pink); const e = [0.6 * s + 0.1 * p.look, 0.55, 0.64], b = paint(head, spot(e, 0.43, 0.46)); fill(b, K.dark);
-        if (p.eye > 0.25 && p.happy < 0.5) { fill(paint(head, spot(e, 0.36, 0.4 * p.eye)), COL.paper); const q = nrm(add(e, [0.07 * p.look - 0.03 * s, -0.02, 0.05])); fill(paint(head, spot(q, 0.255, 0.3 * p.eye)), COL.ink); const h = nrm(add(q, [-0.1, 0.16, 0])); if (dot(h, head.eye) > 0.05) fill(paint(head, spot(h, 0.09, 0.1 * p.eye)), COL.paper); }
-        else for (const [c, w] of [[COL.paper, 4.6], [COL.ink, 2.2]]) line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => add(e, [0.25 * t, (p.happy >= 0.5 ? 0.22 : -0.16) * (1 - t * t), 0])), false), c, w);
+        fill(paint(head, spot([0.8 * s, -0.12, 0.72], 0.2, 0.13)), K.pink); const e = [0.6 * s + 0.1 * p.look, 0.55, 0.64], open = p.eye > 0.25 && p.happy < 0.5; if (dot(nrm(e), head.eye) < 0.22) continue; // round the far side
+        if (open) { fill(paint(head, spot(e, 0.51, 0.55)), K.dark); fill(paint(head, spot(e, 0.44, 0.48 * p.eye)), COL.paper); const q = nrm(add(e, [0.07 * p.look - 0.03 * s, -0.02, 0.05])); fill(paint(head, spot(q, 0.32, 0.37 * p.eye)), COL.ink); const h = nrm(add(q, [-0.1, 0.16, 0])); if (dot(h, head.eye) > 0.05) fill(paint(head, spot(h, 0.12, 0.13 * p.eye)), COL.paper); }
+        else line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => add(e, [0.25 * t, (p.happy >= 0.5 ? 0.22 : -0.16) * (1 - t * t), 0])), false), COL.ink, 2.6);
       }
       if (p.mouth > 0.08) { fill(paint(head, spot([0, -0.05, 1], 0.17 * p.mouth + 0.05, 0.2 * p.mouth + 0.04)), K.rim); } else line(paint(head, arc([0, 0.02, 1], 0.14, -0.08), false), K.rim, 2);
     };
-    const arms = [...k.arms].sort((a, b) => depth(a.pts[8]) - depth(b.pts[8])), over = p.lift > 0.45 || p.reach > 0.5 ? arms.filter((a) => depth(sub(a.pts[8], k.o)) > 9) : [];
-    if (front) shell(); for (const a of arms) if (!over.includes(a)) arm(a); if (front) { dome(); face(); } else { face(); dome(); shell(); } over.forEach(arm);
+    const arms = [...k.arms].sort((a, b) => depth(a.pts[8]) - depth(b.pts[8]));
+    if (front) shell(); web(); arms.forEach(arm); body(); if (front) { dome(); face(); } else { face(); dome(); shell(); } // the arms stay under the body: a raised one would hide the face
 
     ctx.globalCompositeOperation = 'destination-over'; if (look.edge !== false) for (const P of edge) line(P, COL.paper, 9);
     const [ox, oy] = flat([k.o[0], 0, k.o[2]]); if (look.shade !== false) for (const r of [30, 24, 17]) { const P = new Path2D(); P.ellipse(ox + p.y * 0.25, oy + 4, r, r * 0.62, 0, 0, TAU); fill(P, 'rgba(12,40,66,.09)'); }
     ctx.globalCompositeOperation = 'source-over';
 
     const [hx, hy] = flat(k.mantle.c);
-    if (p.ink > 0.02) for (let i = 0; i < 13; i++) { const u = clamp(p.fx * 1.5 - (i % 4) * 0.08), a = i * 2.4, d = (12 + 38 * u) * (0.35 + (i * 0.618 % 1)), P = new Path2D(); if (!u) continue; const [x, y] = flat(k.at(0, 8, -14 - 22 * u)); P.arc(x + d * cos(a), y + d * 0.75 * sin(a), 5 + 13 * u, 0, TAU); ctx.globalAlpha = p.ink * 0.5 * (1 - u * 0.5); fill(P, i % 3 ? '#231a3c' : '#3d2f63'); }
+    if (p.ink > 0.02) for (const [grow, c, o] of [[4, '#3d2f63', 0.45], [-3, '#231a3c', 0.6]]) { // one cloud, darker inside
+      const P = new Path2D(); for (let i = 0; i < 13; i++) { const u = clamp(p.fx * 1.5 - (i % 4) * 0.08), a = i * 2.4, d = (12 + 38 * u) * (0.35 + (i * 0.618 % 1)); if (!u) continue; const [x, y] = flat(k.at(0, 8, -14 - 22 * u)), r = max(1, 5 + 13 * u + grow), X = x + d * cos(a), Y = y + d * 0.75 * sin(a); P.moveTo(X + r, Y); P.arc(X, Y, r, 0, TAU); }
+      ctx.globalAlpha = p.ink * o * (1 - clamp(p.fx) * 0.5); fill(P, c);
+    }
     if (p.zzz > 0.02) for (let i = 0; i < 3; i++) { const u = (p.fx + i / 3) % 1; ctx.globalAlpha = p.zzz * sin(PI * u); text(ctx, 'z', hx + 20 + 16 * u + 3 * sin(u * 9), hy - 20 - 30 * u, 11 + 9 * u, COL.ink); }
     if (p.stars > 0.02) for (let i = 0; i < 4; i++) { const a = (p.fx + i / 4) * TAU; ctx.globalAlpha = p.stars; text(ctx, '★', hx + 28 * cos(a), hy - 17 + 10 * sin(a), 13, '#d99a14'); }
     ctx.restore();

@@ -7,8 +7,8 @@
     (g.sticker || require('./sticker.js'))(48);
   const { steer } = g.Koi || require('./koi.js');
   const COATS = {
-    blue: { back: '#2b468f', rim: '#16234d', wing: '#22376f', cover: '#3d5fb4', line: '#16234d', under: '#a9b6dc', belly: '#fff1dd', face: '#cf5630', beak: '#2b2420', pink: '#f39a86' },
-    white: { back: '#fbf7ee', rim: '#9aa6bd', wing: '#dfe5ee', cover: '#fffdf6', line: '#a9b4c8', under: '#c3cde0', belly: '#fffaf0', face: '#fbf7ee', beak: '#f0913a', pink: '#f7c4b4' },
+    blue: { back: '#2b468f', rim: '#16234d', wing: '#22376f', cover: '#3d5fb4', line: '#16234d', under: '#a9b6dc', belly: '#fff1dd', face: '#d9602f', sheen: '#5f86d8', beak: '#2b2420', pink: '#f39a86' },
+    white: { back: '#fbf7ee', rim: '#9aa6bd', wing: '#dfe5ee', cover: '#fffdf6', line: '#a9b4c8', under: '#c3cde0', belly: '#fffaf0', face: '#fbf7ee', sheen: '#ffffff', beak: '#f0913a', pink: '#f7c4b4' },
   };
   const COL = { ink: '#17222b', paper: '#fffdf8' };
 
@@ -44,29 +44,34 @@
     const tail = () => {
       const [[a, b, c], [d, e, f]] = k.tail, mid = add(mixV(b, e, 0.5), fwd, -3); part(curve(a, [b, mid], [e, d], [mixV(a, d, 0.5), a]), K.wing);
       for (const [q, r, t] of [[a, b, c], [d, e, f]]) { const w = nrm(sub(a, d)), side = dot(sub(q, k.o), lat) > 0 ? 1 : -1; part(curve(add(q, w, 2.5 * side), [add(r, w, 3.5 * side), t], [add(r, w, -4.5 * side), add(q, w, -2 * side)]), K.wing); }
+      for (const [q, r, t] of [[a, b, c], [d, e, f]]) fill(skin([[mixV(q, r, 0.95), 1.5], [mixV(r, t, 0.3), 1.1]]), K.under); // the pale spots of a barn swallow
     };
     const wing = ({ I, O, root, wrist, tip, top }) => {
-      const along = (t, back) => add(mixV(wrist, tip, t), O.c, back), W2 = add(wrist, O.c, 15), T2 = along(0.55, 10);
-      part(curve(add(root, I.c, -6), [add(wrist, I.c, -4), along(0.3, -3)], [along(0.62, -3), tip], [T2, mixV(T2, W2, 0.5)], [W2, add(root, I.c, 15)]), top ? K.wing : K.under);
-      if (top) fill(curve(add(root, I.c, -5), [add(wrist, I.c, -3), along(0.34, -1)], [add(wrist, O.c, 7), add(root, I.c, 8)]), K.cover);
-      ctx.globalAlpha = 0.65; for (const t of [0.02, 0.2, 0.38, 0.56]) line(poly([flat(along(t, 5)), flat(along(t + 0.2, 11 * (1 - t)))], false), K.line, 1.2); ctx.globalAlpha = 1;
+      const along = (t, back) => add(mixV(wrist, tip, t), O.c, back), inner = (t, back) => add(mixV(root, wrist, t), mixV(I.c, O.c, t * 0.5), back);
+      // the hind edge, feather by feather, from the tip to the body: each ends in a round tip
+      const ends = [[0.8, 7.5], [0.58, 12], [0.36, 15], [0.14, 16.5]].map((q) => along(...q)).concat([[0.72, 16.5], [0.36, 16], [0, 15]].map((q) => inner(...q))), notch = ends.map((q, i) => add(mixV(i ? ends[i - 1] : tip, q, 0.62), O.c, -2.6));
+      part(curve(add(root, I.c, -6), [add(wrist, I.c, -5), along(0.3, -3)], [along(0.66, -3), tip], ...ends.flatMap((q, i) => [[mixV(i ? ends[i - 1] : tip, notch[i], 0.6), notch[i]], [add(mixV(notch[i], q, 0.35), O.c, 2.6), q]])), top ? K.wing : K.under);
+      ctx.globalAlpha = 0.55; ends.slice(0, 6).forEach((q, i) => line(poly([flat(i < 4 ? along(0.62 - i * 0.18, 2) : inner(0.75 - (i - 4) * 0.36, 6)), flat(add(q, O.c, -1.5))], false), top ? K.cover : K.line, 1.1)); ctx.globalAlpha = 1;
+      if (top) { fill(curve(add(root, I.c, -5), [add(wrist, I.c, -4), along(0.5, -1.6)], [along(0.2, 7), inner(0.8, 8)], [inner(0.4, 11), inner(0, 9)]), K.cover); fill(curve(add(root, I.c, -4.4), [add(wrist, I.c, -3.4), along(0.3, -1.6)], [add(wrist, O.c, 3), inner(0, 2.5)]), K.sheen); }
     };
     const body = ball(k.body, k.B, [11.5, 11, 21]), head = ball(k.head, k.Bh, [10.8, 10.6, 11.6]);
-    const torso = () => { const P = rimOf(body), s = depth(up) > 0 ? 1 : -1; part(P, s > 0 ? K.belly : K.back); ctx.save(); ctx.clip(P); fill(paint(body, spot([0, s, 0], 3.4, 3.4)), s > 0 ? K.back : K.belly); ctx.restore(); };
-    const beak = () => { const h = k.Bh, a = add(k.head, h[2], 10), open = 4 * p.mouth, w = mul(h[0], 3.6); for (const [y, c] of [[-1 - open, K.face], [1 + open * 0.4, K.beak]]) { const P = poly([add(a, w), add(add(a, h[2], 9), h[1], y - 1), sub(a, w), add(a, h[1], y > 0 ? 3 : -3)].map(flat)); part(P, c); } };
+    const nape = skin([[add(k.o, fwd, 9), 10], [k.head, 9.8]]), mantle = () => { ctx.save(); ctx.clip(rimOf(body)); fill(skin(k.wings.map((w) => [add(w.root, lat, -w.s * 1.5), 7.5])), K.back); ctx.restore(); }; // the mantle covers where the wings are set in
+    const torso = () => { const P = rimOf(body), s = depth(up) > 0 ? 1 : -1; line(rimOf(head), K.rim, 2.4); line(nape, K.rim, 2.4); part(P, s > 0 ? K.belly : K.back); ctx.save(); ctx.clip(P); fill(paint(body, spot([0, s, 0], 3.4, 3.4)), s > 0 ? K.back : K.belly); ctx.restore(); line(P, K.rim, 1.4); fill(nape, s > 0 ? K.back : K.belly); edge.push(nape); };
+    const beak = () => { const h = k.Bh, a = add(k.head, h[2], 10), open = 4 * p.mouth, w = mul(h[0], 3.6); for (const [y, c] of [[-1 - open, K.face], [1 + open * 0.4, K.beak]]) { const P = poly([add(a, w), add(add(a, h[2], 7.5), h[1], y - 1), sub(a, w), add(a, h[1], y > 0 ? 3 : -3)].map(flat)); part(P, c); } };
     const face = () => {
       const front = depth(k.Bh[2]) > 0; if (!front) beak();
-      const P = rimOf(head); part(P, K.back); ctx.save(); ctx.clip(P); fill(paint(head, spot([0, -0.75, 0.85], 0.95, 0.72)), K.belly); fill(paint(head, spot([0, -0.12, 1], 0.5, 0.42)), K.face); ctx.restore();
+      const P = rimOf(head); fill(P, K.back); edge.push(P); ctx.save(); ctx.clip(P); fill(paint(head, spot([0, -0.85, 0.6], 1, 0.7)), K.belly); fill(paint(head, spot([0, -0.35, 1], 0.6, 0.5)), K.face); fill(paint(head, spot([0, 0.42, 0.92], 0.42, 0.3)), K.face); fill(paint(head, spot([0.3, 0.95, -0.15], 0.3, 0.2)), K.sheen); ctx.restore();
       for (const s of [1, -1]) {
-        fill(paint(head, spot([0.8 * s, -0.22, 0.6], 0.17, 0.12)), K.pink); const e = [0.74 * s, 0.2, 0.62];
-        if (p.eye > 0.3 && p.happy < 0.5) { fill(paint(head, spot(e, 0.27, 0.27 * p.eye)), COL.paper); fill(paint(head, spot(e, 0.21, 0.21 * p.eye)), COL.ink); const shine = nrm(add(e, [-0.04 * s, 0.1, 0.03])); if (dot(shine, head.eye) > 0.1) fill(paint(head, spot(shine, 0.075, 0.075 * p.eye)), COL.paper); }
-        else for (const [c, w] of [[COL.paper, 4.5], [COL.ink, 2]]) line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => add(e, [-0.14 * s * t, (p.happy >= 0.5 ? 0.18 : -0.12) * (1 - t * t), 0.2 * t])), false), c, w);
+        fill(paint(head, spot([0.8 * s, -0.22, 0.6], 0.17, 0.12)), K.pink); const e = [0.76 * s, 0.24, 0.6];
+        if (p.eye > 0.3 && p.happy < 0.5) { fill(paint(head, spot(e, 0.33, 0.33 * p.eye)), COL.paper); fill(paint(head, spot(e, 0.26, 0.26 * p.eye)), COL.ink); const shine = nrm(add(e, [-0.04 * s, 0.1, 0.03])); if (dot(shine, head.eye) > 0.1) fill(paint(head, spot(shine, 0.1, 0.1 * p.eye)), COL.paper); }
+        else line(paint(head, [-1, -0.5, 0, 0.5, 1].map((t) => add(e, [-0.14 * s * t, (p.happy >= 0.5 ? 0.18 : -0.12) * (1 - t * t), 0.2 * t])), false), K === COATS.blue ? COL.paper : COL.ink, 2.2);
       }
       if (front) beak();
     };
     const upright = depth(up) > 0, ahead = depth(fwd) > -0.1, wings = [...k.wings].sort((a, b) => depth(sub(a.tip, a.root)) - depth(sub(b.tip, b.root)));
     if (!upright) wings.forEach(wing);
-    if (ahead) { tail(); torso(); if (upright) wings.forEach(wing); face(); } else { face(); torso(); tail(); if (upright) wings.forEach(wing); }
+    const over = () => { if (upright) { wings.forEach(wing); mantle(); } };
+    if (ahead) { tail(); torso(); over(); face(); } else { tail(); torso(); face(); over(); }
 
     ctx.globalCompositeOperation = 'destination-over';
     if (look.edge !== false) for (const P of edge) line(P, COL.paper, 9);
